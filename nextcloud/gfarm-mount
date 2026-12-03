@@ -34,23 +34,30 @@ if [ -n "${jwt_user_path}" ]; then
     export JWT_USER_PATH
 fi
 
+# Mask the hash part of mountpoint names (27 characters after "_")
+# SEE ALSO: Gfarm::mask_hash() in lib/Storage/Gfarm.php
+mask_hash()
+{
+    printf '%s\n' "$*" | sed -E 's/_([A-Za-z0-9+-]{6})[A-Za-z0-9+-]{21}([^A-Za-z0-9+-]|$)/_\1...\2/g'
+}
+
 LOG_DEBUG()
 {
     #echo >&2 DEBUG "[${trace_id}] $@"
-    DEBUG "[${trace_id}] $@"
+    DEBUG "[${trace_id}] $(mask_hash "$@")"
 }
 
 LOG_WARN()
 {
-    WARN "[${trace_id}] $@"
+    WARN "[${trace_id}] $(mask_hash "$@")"
 }
 
 LOG_ERR()
 {
     # stdout for Exception
-    echo "$@"
+    mask_hash "$@"
     #echo >&2 ERR "[${trace_id}] $@"
-    ERR "[${trace_id}] $@"
+    ERR "[${trace_id}] $(mask_hash "$@")"
 }
 
 LOG_DEBUG "$@"

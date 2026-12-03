@@ -48,16 +48,16 @@ class MountpointsCleanup extends TimedJob {
 
 	public function debug($msg) {
 		if ($this->enable_debug) {
-			syslog(LOG_DEBUG, $this->LOG_PREFIX . $msg);
+			syslog(LOG_DEBUG, Storage\Gfarm::mask_hash($this->LOG_PREFIX . $msg));
 		}
 	}
 
 	public function info($msg) {
-		syslog(LOG_INFO, $this->LOG_PREFIX . $msg);
+		syslog(LOG_INFO, Storage\Gfarm::mask_hash($this->LOG_PREFIX . $msg));
 	}
 
 	public function error($msg) {
-		syslog(LOG_ERR, $this->LOG_PREFIX . $msg);
+		syslog(LOG_ERR, Storage\Gfarm::mask_hash($this->LOG_PREFIX . $msg));
 	}
 
 	protected function run($arguments) {

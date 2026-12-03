@@ -47,35 +47,34 @@ class Gfarm extends \OC\Files\Storage\Local {
 			. ", gfarm_user=" . $this->user
 			. ", gfarm_dir=" . $this->gfarm_dir
 			. ", secureconn=" . print_r($this->secureconn, true)
-			. ", mountpoint=" . self::mask_mountpoint($this->mountpoint)
+			. ", mountpoint=" . $this->mountpoint
 			. ", auth_scheme=" . $this->auth_scheme
 			. "} ";
 	}
 
-	// Do not write the hash part of the mountpoint name to logs.
-	private static function mask_mountpoint($mp) {
-		if (! is_string($mp)) {
-			return '';
-		}
-		$pos = strrpos($mp, '_');
-		if ($pos === false) {
-			return $mp;
-		}
-		return substr($mp, 0, $pos + 1 + 6) . '...';
+	// Mask the hash part of mountpoint names in a message for logs and
+	// exceptions: "<METHOD>_<USER>_<BASENAME>_<HASH>" where HASH is 27
+	// characters of base64 ('/' replaced by '-', no padding).  The first 6
+	// characters are kept to distinguish mountpoints.  This also masks
+	// file names derived from the mountpoint (e.g. "<mountpoint>.jwt").
+	// SEE ALSO: mask_hash() in gfarm-mount
+	public static function mask_hash($message) {
+		return preg_replace('/_([A-Za-z0-9+\-]{6})[A-Za-z0-9+\-]{21}(?![A-Za-z0-9+\-])/',
+							'_$1...', (string)$message);
 	}
 
 	public function debug($message) {
 		if ($this->enable_debug) {
-			syslog(LOG_DEBUG, $this->log_prefix() . $message);
+			syslog(LOG_DEBUG, self::mask_hash($this->log_prefix() . $message));
 		}
 	}
 
 	public function info($message) {
-		syslog(LOG_INFO, $this->log_prefix() . $message);
+		syslog(LOG_INFO, self::mask_hash($this->log_prefix() . $message));
 	}
 
 	public function error($message) {
-		syslog(LOG_ERR, $this->log_prefix() . $message);
+		syslog(LOG_ERR, self::mask_hash($this->log_prefix() . $message));
 	}
 
 	private function exception_params() {
@@ -89,12 +88,12 @@ class Gfarm extends \OC\Files\Storage\Local {
 
 	public function invalid_arg_exception($message) {
 		$this->error($message);  // print empty arguments
-		return new \InvalidArgumentException($message);
+		return new \InvalidArgumentException(self::mask_hash($message));
 	}
 
 	public function auth_exception($message) {
 		$this->error($message);
-		return new StorageAuthException($message  . $this->exception_params());
+		return new StorageAuthException(self::mask_hash($message . $this->exception_params()));
 	}
 
 	public function stacktrace() {
@@ -279,9 +278,10 @@ class Gfarm extends \OC\Files\Storage\Local {
 	}
 
 	private function mountpoint_init() {
-		// return "/tmp/gf/<METHOD>_<USER>_<BASENAME>_<HASH(base64)>"
+		// return "/gf/<METHOD>_<USER>_<BASENAME>_<HASH(base64)>"
 		// id = id_init()
-		// HASH = base64_encode(hash(id+password+url))
+		// HASH = base64_encode(HMAC-SHA256(id+password+url, secret)[0:20])
+		// (27 characters; see mask_hash())
 		$method = $this->auth->auth_method();
 		$user = $this->auth->username();
 		$gfarm_dir = $this->gfarm_dir;
@@ -309,7 +309,9 @@ class Gfarm extends \OC\Files\Storage\Local {
 		// logs, ps and mount. 20 bytes = the same length as sha1.
 		$secret = (string)$this->config->getSystemValue('secret', '');
 		if ($secret === '') {
-			$secret = (string)$this->config->getSystemValue('instanceid', '');
+			// instanceid is not secret: do not fall back to it
+			throw new \OCP\Files\StorageNotAvailableException(
+				'secret is not set in config.php');
 		}
 		// base64 for filename
 		$hash_str = base64_encode(substr(hash_hmac('sha256', $hash_src, $secret, true), 0, 20));
@@ -496,7 +498,7 @@ class Gfarm extends \OC\Files\Storage\Local {
 			|| $st_mp['dev'] === $st_parent['dev']) {
 			$this->error("assertMounted: not mounted: " . $this->mountpoint);
 			throw new \OCP\Files\StorageNotAvailableException(
-				'Gfarm mountpoint is not mounted: ' . $this->mountpoint);
+				self::mask_hash('Gfarm mountpoint is not mounted: ' . $this->mountpoint));
 		}
 		$this->mounted_checked_at = $now;
 	}
