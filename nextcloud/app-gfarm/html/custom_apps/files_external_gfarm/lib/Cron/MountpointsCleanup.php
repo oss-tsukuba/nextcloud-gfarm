@@ -125,6 +125,72 @@ class MountpointsCleanup extends TimedJob {
 				}
 			}
 		}
+		$this->cleanup_unconfigured_files($pool, $mountpoint_list, $mounted_list);
 		return true;
+	}
+
+	// Remove leftover credential files (shared key, proxy certificate, JWT)
+	// and directories of mountpoints that are no longer configured, also
+	// when they are not mounted any more (e.g. unmounted by a container
+	// restart before the configuration was deleted).
+	// Safety: entries of configured or mounted mountpoints, entries newer
+	// than 10 minutes and entries on another filesystem are never touched.
+	// No recursion (one level only).
+	private function cleanup_unconfigured_files($pool, $mountpoint_list, $mounted_list) {
+		if (! $pool) {
+			return;
+		}
+		$pool_stat = @stat($pool);
+		if ($pool_stat === false) {
+			return;
+		}
+		$min_age = 600;
+		$now = time();
+		foreach (scandir($pool) as $name) {
+			if ($name === '.' || $name === '..'
+				|| strncmp($name, 'SUPPORT_AUTH_TYPE_', 18) === 0) {
+				continue;
+			}
+			$path = $pool . '/' . $name;
+			if (in_array($path, $mounted_list, true)) {
+				continue;
+			}
+			$configured = false;
+			foreach ($mountpoint_list as $mp) {
+				if ($path === $mp
+					|| strncmp($path, $mp . '.', strlen($mp) + 1) === 0) {
+					$configured = true;
+					break;
+				}
+			}
+			if ($configured) {
+				continue;
+			}
+			$st = @lstat($path);
+			if ($st === false || ($now - $st['mtime']) < $min_age
+				|| $st['dev'] !== $pool_stat['dev']) {
+				continue;
+			}
+			if (is_link($path) || is_file($path)) {
+				if (@unlink($path)) {
+					$this->info("removed leftover file: " . $path);
+				}
+			} elseif (is_dir($path)) {
+				foreach (scandir($path) as $sub) {
+					if ($sub === '.' || $sub === '..') {
+						continue;
+					}
+					$sp = $path . '/' . $sub;
+					$sst = @lstat($sp);
+					if ($sst !== false && $sst['dev'] === $pool_stat['dev']
+						&& ! is_dir($sp)) {
+						@unlink($sp);
+					}
+				}
+				if (@rmdir($path)) {
+					$this->info("removed leftover directory: " . $path);
+				}
+			}
+		}
 	}
 }
