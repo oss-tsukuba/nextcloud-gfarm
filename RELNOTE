@@ -1,7 +1,7 @@
 Release note for Nextcloud-Gfarm 2.3.0
 ======================================
 
-[unreleased]
+[2026.12.3]
 
 Security fix
 * the jwt-server URL for "XOAUTH2+jwt-agent" is restricted to the
