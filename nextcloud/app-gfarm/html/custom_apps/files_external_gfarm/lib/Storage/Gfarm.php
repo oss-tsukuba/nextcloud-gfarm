@@ -913,8 +913,44 @@ EOF;
 		return $this->gf->gfarm_check_auth($output);
 	}
 
+	// The jwt-server URL must be chosen by the administrator, not by users
+	// (users could otherwise make the server connect to arbitrary hosts: SSRF).
+	// JWT_SERVER_URLS: comma-separated list of allowed jwt-server URLs
+	// (e.g. "https://jwt.example.org"). The first one is the default.
+	// If it is empty, XOAUTH2+jwt-agent is rejected before jwt-agent runs.
+	public static function allowed_jwt_server_urls() {
+		$conf = getenv('JWT_SERVER_URLS');
+		$list = array();
+		if ($conf === false) {
+			return $list;
+		}
+		foreach (explode(',', $conf) as $u) {
+			$u = rtrim(trim($u), '/');
+			if ($u !== '') {
+				$list[] = $u;
+			}
+		}
+		return $list;
+	}
+
+	private function allowed_jwt_server_url($url) {
+		$list = self::allowed_jwt_server_urls();
+		if (count($list) === 0) {
+			throw $this->gf->auth_exception(
+				'XOAUTH2+jwt-agent is disabled: jwt-server URL is not configured by the administrator (JWT_SERVER_URLS)');
+		}
+		if ($url === null || trim($url) === '') {
+			return $list[0];
+		}
+		$normalized = rtrim(trim($url), '/');
+		if (! in_array($normalized, $list, true)) {
+			throw $this->gf->auth_exception('jwt-server URL is not allowed by the administrator');
+		}
+		return $normalized;
+	}
+
 	public function logon(&$output) {
-		$url = $this->gf->url;
+		$url = $this->allowed_jwt_server_url($this->gf->url);
 		$user = $this->gf->user;
 		$passphrase = $this->gf->password;
 		$command = self::JWT_AGENT

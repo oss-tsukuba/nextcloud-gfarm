@@ -28,7 +28,8 @@ class XOAuth2JWTAgent extends AuthMechanismGfarm {
 					->setTooltip($l->t('Passphrase from jwt-server')),
 
 					(new DefinitionParameter('url', $l->t('URL')))
-					->setTooltip($l->t('URL of jwt-server')),
+					->setFlag(DefinitionParameter::FLAG_OPTIONAL)
+					->setTooltip($l->t('URL of jwt-server (optional; must be one of the URLs allowed by the administrator)')),
 
 					])
 			->finish();  // AuthMechanismGfarm
