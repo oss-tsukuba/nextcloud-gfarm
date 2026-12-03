@@ -17,6 +17,9 @@
 # the container (gfstatus, gfsched).  They are restored on exit.
 # The test storage is unmounted and mounted again several times.
 # Do not run this on a production environment.
+# Avoid accessing the test environment (e.g. with a web browser) while the
+# test runs: other requests may mount the storage again or hold the lock
+# of gfarm-mount, and may interfere with some tests.
 
 set -u -o pipefail
 
@@ -228,8 +231,13 @@ check "mount_type=2 and storage_owner=$NC_USER in the response" \
 section "BUG-1 mount guard"
 
 out=$(helper "$NC_CONTAINER" php "$HELPER" guard "$MOUNT_ID" 2> /dev/null)
-check "file_exists/is_dir/opendir/stat throw StorageNotAvailableException when unmounted" \
-	test "$(grep -c ':GUARDED$' <<< "$out")" -eq 4
+if [ "$(grep -c ':GUARDED$' <<< "$out")" -eq 4 ]; then
+	pass "file_exists/is_dir/opendir/stat throw StorageNotAvailableException when unmounted"
+else
+	fail "file_exists/is_dir/opendir/stat throw StorageNotAvailableException when unmounted"
+	sed 's/^/    /' <<< "$out"
+	is_mounted && echo "    (the storage was mounted again by another request; do not access the test environment during the test)"
+fi
 read -r code entries secs <<< "$(propfind)"
 check "next access mounts again (code=$code entries=$entries)" test "$code" = 207 -a "$entries" = "$ENTRIES"
 
@@ -323,7 +331,14 @@ if [ "$INTRUSIVE" = 1 ]; then
 	echo "  $out"
 	check "mount fails with StorageNotAvailableException after GFARM_MOUNT_TIMEOUT=10" \
 		grep -q 'StorageNotAvailableException: gfarm-mount .* timed out after 10 seconds' <<< "$out"
-	sleep 1
+	# Other requests (if any) that started gfarm-mount while gfsched hung
+	# time out after GFARM_MOUNT_TIMEOUT of the container (default 60).
+	others_timeout=$(( $(c_root 'echo ${GFARM_MOUNT_TIMEOUT:-60}') + 15 ))
+	for ((i = 0; i < others_timeout; i++)); do
+		[ "$(c_root "ps -eo args | grep -c '^/bin/bash /nc-gfarm/gfarm-mount'")" -eq 0 ] && break
+		[ $i -eq 1 ] && echo "  waiting for gfarm-mount of other requests (up to ${others_timeout}s)"
+		sleep 1
+	done
 	check "no lock is left after the timeout" test "$(c_root "ls -d '$MP.lock' 2>/dev/null | wc -l")" -eq 0
 	check "no gfarm-mount process is left" test "$(c_root "ps -eo args | grep -c '^/bin/bash /nc-gfarm/gfarm-mount'")" -eq 0
 	c_root "mv -f '$S.regression' '$S'"

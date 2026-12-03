@@ -604,6 +604,8 @@ OIDC_LOGIN_DEFAULT_QUOTA=1000000000
     container (`INTRUSIVE=0` to skip these tests).
   - Prepare a Nextcloud test user who has a Gfarm external storage that
     can be mounted (e.g. XOAUTH2+jwt-agent with `JWT_SERVER_URLS`).
+  - Avoid accessing the test environment (e.g. with a web browser) while
+    the test runs; other requests may interfere with some tests.
   - run:
 
     ```bash
