@@ -662,9 +662,12 @@ EOF;
 								 $output_str));
 		}
 
+		// Do not save the result when gfstatus -S failed: it may be a
+		// temporary failure on Gfarm 2.8 or later.
+		$persist = ($retval === 0);
 		$result = false;
 		foreach (array_keys(self::SUPPORT_AUTH) as $t) {
-			$tmp = $this->support_auth_init($lines, $t);
+			$tmp = $this->support_auth_init($lines, $t, $persist);
 			if ($type === $t) {
 				$result = $tmp;
 			}
@@ -672,17 +675,21 @@ EOF;
 		return $result;
 	}
 
-	private function support_auth_init($gfstatus_lines, $type) {
+	private function support_auth_init($gfstatus_lines, $type, $persist = true) {
 		$filename = self::SUPPORT_AUTH[$type];
 		$filepath = $this->gf::GFARM_MOUNTPOINT_POOL . $filename;
 		foreach ($gfstatus_lines as $line) {
 			if (preg_match('/^client auth ' . $type . '/', $line)
 				&& preg_match('/: available/', $line)) {
-				file_put_contents($filepath, "1");
+				if ($persist) {
+					file_put_contents($filepath, "1");
+				}
 				return true;
 			}
 		}
-		file_put_contents($filepath, "0");
+		if ($persist) {
+			file_put_contents($filepath, "0");
+		}
 		return false;
 	}
 
