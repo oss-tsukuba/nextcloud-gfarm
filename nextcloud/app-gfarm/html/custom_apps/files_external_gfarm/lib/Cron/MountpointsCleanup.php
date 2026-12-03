@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\Files_external_gfarm\Cron;
 
 use Exception;
+use Throwable;
 use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\TimedJob;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -75,19 +76,16 @@ class MountpointsCleanup extends TimedJob {
 			}
 			//$this->debug("backend=" . print_r($back, true));
 
-			// OCA\Files_External\Lib\Auth\AuthMechanism;
-			$auth = $config->getAuthMechanism();
-			$auth->manipulateStorageConfig($config);
-			$config->setBackendOption('mount', false); // initialize only
-			$opts = $config->getBackendOptions();
 			$storage = null;
 			try {
+				// OCA\Files_External\Lib\Auth\AuthMechanism;
+				$auth = $config->getAuthMechanism();
+				$auth->manipulateStorageConfig($config);
+				$config->setBackendOption('mount', false); // initialize only
+				$opts = $config->getBackendOptions();
 				$storage = new Storage\Gfarm($opts);
-			} catch (Exception $e) {
-				$this->debug($e->__toString());
-				// next entry
-				continue;
-			} catch (Error $e) {
+			} catch (Throwable $e) {
+				// Exception and Error (TypeError etc.)
 				$this->debug($e->__toString());
 				// next entry
 				continue;
@@ -98,9 +96,7 @@ class MountpointsCleanup extends TimedJob {
 				if (! $mountpoint) {
 					$mountpoint = $storage->mountpoint;
 				}
-			} catch (Exception $e) {
-				$mountpoint = $storage->mountpoint;
-			} catch (Error $e) {
+			} catch (Throwable $e) {
 				$mountpoint = $storage->mountpoint;
 			}
 			$mountpoint_list[] = $mountpoint;
@@ -118,9 +114,7 @@ class MountpointsCleanup extends TimedJob {
 				try {
 					Storage\Gfarm::umount_static($this, $mounted);
 					$this->info("auto umount: " . $mounted);
-				} catch (Exception $e) {
-					// ignore
-				} catch (Error $e) {
+				} catch (Throwable $e) {
 					// ignore
 				}
 			}
