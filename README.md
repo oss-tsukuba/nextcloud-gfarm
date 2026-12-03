@@ -597,6 +597,21 @@ OIDC_LOGIN_DEFAULT_QUOTA=1000000000
   - `git tag -a <VERSION> -m 'v<VERSION>'`
   - `git push origin <VERSION>`
 
+- Regression test (`test/regression.sh`)
+  - Use a test environment (not a production environment): the test
+    unmounts and mounts the storage several times, creates and deletes
+    test storages, and temporarily replaces gfstatus and gfsched in the
+    container (`INTRUSIVE=0` to skip these tests).
+  - Prepare a Nextcloud test user who has a Gfarm external storage that
+    can be mounted (e.g. XOAUTH2+jwt-agent with `JWT_SERVER_URLS`).
+  - run:
+
+    ```bash
+    NC_URL=http://localhost:<port> NC_USER=<user> NC_PASS_FILE=<file> \
+    NC_MOUNT=/<mount point> NC_CONTAINER=nextcloud-gfarm-nextcloud-1 \
+    test/regression.sh
+    ```
+
 - How to upgrade Nextcloud version
   - update `template-common.env`:`NEXTCLOUD_VERSION`
   - update `nextcloud/app-gfarm/html/custom_apps/files_external_gfarm/appinfo/info.xml`:`max-version`
@@ -608,5 +623,6 @@ OIDC_LOGIN_DEFAULT_QUOTA=1000000000
       - change the existing Gfarm folder (change Gfarm directory)
       - check if the old directory was automatically unmounted (use `df` command)
     - check logs (`Logging`)
+    - run the regression test (`test/regression.sh`)
   - and, set up a new environment and verify operations
   - If modified, set up a new environment and verify operation on previous versions to check compatibility

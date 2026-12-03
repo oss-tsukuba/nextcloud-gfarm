@@ -1,0 +1,112 @@
+<?php
+// Helper for test/regression.sh.  Runs inside the Nextcloud container as
+// www-data: php storage-helper.php <command> [<mount id>] [<arg>]
+declare(strict_types=1);
+
+require '/var/www/html/lib/base.php';
+\OC_App::loadApps();
+
+use OCA\Files_external_gfarm\Storage\Gfarm;
+
+$cmd = $argv[1] ?? '';
+$id = isset($argv[2]) ? (int)$argv[2] : 0;
+
+function storage_options(int $id, bool $mount): array {
+	$svc = \OC::$server->get(\OCA\Files_External\Service\GlobalStoragesService::class);
+	foreach ($svc->getStorageForAllUsers() as $config) {
+		if ($config->getId() !== $id) {
+			continue;
+		}
+		$config->getAuthMechanism()->manipulateStorageConfig($config);
+		if (! $mount) {
+			$config->setBackendOption('mount', false);
+		}
+		return $config->getBackendOptions();
+	}
+	fwrite(STDERR, "storage $id not found\n");
+	exit(2);
+}
+
+$log = new class {
+	public function debug($m) {}
+	public function info($m) {}
+	public function error($m) {}
+};
+
+switch ($cmd) {
+case 'mountpoint':
+	// mountpoint of the storage (without mounting)
+	$s = new Gfarm(storage_options($id, false));
+	echo $s->mountpoint, "\n";
+	break;
+
+case 'construct':
+	// initialize the storage without mounting
+	try {
+		new Gfarm(storage_options($id, false));
+		echo "OK\n";
+	} catch (\Throwable $e) {
+		echo get_class($e), ': ', $e->getMessage(), "\n";
+	}
+	break;
+
+case 'mount':
+	$t0 = microtime(true);
+	try {
+		new Gfarm(storage_options($id, true));
+		echo "OK";
+	} catch (\Throwable $e) {
+		echo get_class($e), ': ', $e->getMessage();
+	}
+	printf(" (%.1fs)\n", microtime(true) - $t0);
+	break;
+
+case 'guard':
+	// BUG-1: the storage must not be served when gfarm2fs is unmounted
+	$s = new Gfarm(storage_options($id, true));
+	$dh = $s->opendir('');
+	if (is_resource($dh)) {
+		closedir($dh);
+	}
+	exec('fusermount -u ' . escapeshellarg($s->mountpoint), $o, $rc);
+	if ($rc !== 0) {
+		echo "UNMOUNT_FAILED\n";
+		break;
+	}
+	sleep(6);  // longer than the cache of assertMounted()
+	foreach (['file_exists', 'is_dir', 'opendir', 'stat'] as $m) {
+		try {
+			$r = $s->$m('');
+			if (is_resource($r)) {
+				closedir($r);
+			}
+			echo "$m:NOT_GUARDED\n";
+		} catch (\OCP\Files\StorageNotAvailableException $e) {
+			echo "$m:GUARDED\n";
+		}
+	}
+	break;
+
+case 'umount_static':
+	Gfarm::umount_static($log, $argv[3]);
+	echo "done\n";
+	break;
+
+case 'cleanup':
+	// run the background job MountpointsCleanup now
+	$job = \OC::$server->get(\OCA\Files_external_gfarm\Cron\MountpointsCleanup::class);
+	$m = new ReflectionMethod($job, 'run');
+	$m->setAccessible(true);
+	$m->invoke($job, null);
+	echo "done\n";
+	break;
+
+case 'visibility':
+	$bs = \OC::$server->get(\OCA\Files_External\Service\BackendService::class);
+	echo $bs->getAuthMechanism('gfarm_xoauth2_jwtagent')->getVisibility(), "\n";
+	break;
+
+default:
+	fwrite(STDERR, "unknown command: $cmd\n");
+	exit(2);
+}
