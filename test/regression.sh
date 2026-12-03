@@ -251,6 +251,23 @@ check "stale lock does not block mounting (code=$code ${secs}s)" \
 	python3 -c "import sys; sys.exit(0 if '$code' == '207' and float('$secs') < 60 else 1)"
 check "stale lock is removed" test "$(c_root "ls -d '$MP.lock' 2>/dev/null | wc -l")" -eq 0
 
+# Several requests find the same stale lock: only one may take it over
+# (otherwise they mount concurrently, and a failed one unmounts the other).
+c_www "mkdir '$MP.lock' && touch -d '-5 min' '$MP.lock'"
+unmount_storage
+for i in 1 2; do (propfind "$WORK/stale$i.xml" > "$WORK/stale$i.res") & done
+wait
+ok=1
+for i in 1 2; do
+	read -r code entries secs < "$WORK/stale$i.res"
+	echo "  request $i: $code ${secs}s"
+	[ "$code" = 207 ] || ok=0
+done
+check "2 concurrent requests with a stale lock succeed" test $ok -eq 1
+check "storage is mounted once after the stale lock is taken over" \
+	test "$(c_root "ps -eo args | grep '^gfarm2fs ' | grep -c -- ' $MP\$'")" -eq 1 -a "$(c_root "awk -v mp='$MP' '\$2 == mp' /proc/mounts | wc -l")" -eq 1
+check "no lock is left" test "$(c_root "ls -d '$MP.lock'* 2>/dev/null | wc -l")" -eq 0
+
 docker exec -d -u www-data "$NC_CONTAINER" sh -c "mkdir '$MP.lock' && sleep 15 && rmdir '$MP.lock'"
 sleep 1
 unmount_storage

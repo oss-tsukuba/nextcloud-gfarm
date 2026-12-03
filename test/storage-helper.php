@@ -73,8 +73,12 @@ case 'guard':
 		echo "UNMOUNT_FAILED\n";
 		break;
 	}
-	sleep(6);  // longer than the cache of assertMounted()
+	// Reset the cache of assertMounted() (5 seconds) instead of waiting,
+	// so that other requests have no time to mount the storage again.
+	$cache = new ReflectionProperty($s, 'mounted_checked_at');
+	$cache->setAccessible(true);
 	foreach (['file_exists', 'is_dir', 'opendir', 'stat'] as $m) {
+		$cache->setValue($s, 0);
 		try {
 			$r = $s->$m('');
 			if (is_resource($r)) {
