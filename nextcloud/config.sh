@@ -35,6 +35,7 @@ fi
 #### empty means disabled
 : "${GFARM_CHECK_ONLINE_TIME='*/5 * * * *'}"
 : ${GFARM_CREDENTIAL_EXPIRATION_THRESHOLD:="600"}
+: ${GFARM_ALLOW_INSECURE_CONN:="0"}
 
 : ${GSI_PROXY_HOURS:="168"}
 : ${MYPROXY_SERVER:=""}

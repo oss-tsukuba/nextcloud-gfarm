@@ -190,6 +190,7 @@ For details of Nextcloud parameters, please refer to
 Default is specified by `docker-compose.yml`.
 
 - MYPROXY_SERVER: myproxy server (hostname:port) (optional)
+- GFARM_ALLOW_INSECURE_CONN: allow "Insecure connection" (only the authentication is protected; data is sent in plaintext) (0: deny (default), 1: allow; required for Gfarm 2.7 servers without TLS)
 - GSI_CERTIFICATES_DIR: CA files for GSI (a directory for public keys for trusted certificate authorities on the host OS)
 - TLS_CERTIFICATES_DIR: CA files for TLS (for Gfarm 2.8 or later)
 - GSI_PROXY_HOUR: expiration hours of the certificate for grid-proxy-init or myproxy-logon

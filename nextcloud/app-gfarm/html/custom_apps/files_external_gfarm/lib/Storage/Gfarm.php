@@ -159,6 +159,11 @@ class Gfarm extends \OC\Files\Storage\Local {
 				$this->secureconn = false;
 			}
 		}
+		// Plaintext connections (sharedsecret, gsi_auth, sasl_auth) can be
+		// allowed only by the administrator.
+		if (! $this->secureconn && getenv('GFARM_ALLOW_INSECURE_CONN') !== '1') {
+			throw $this->invalid_arg_exception('insecure connection is not allowed by the administrator (GFARM_ALLOW_INSECURE_CONN)');
+		}
 		$this->gfarm_dir = $arguments['gfarm_dir'];
 		$this->user = $arguments['user'];
 		$this->password = $arguments['password'];
