@@ -333,13 +333,15 @@ class Gfarm extends \OC\Files\Storage\Local {
 	private function mount_start() {
 		$output = '';
 
-		$auth_ok = $this->auth->authenticated($output);
-		$this->debug("auth->authenticated() output=" . $output);
-		if ($auth_ok && $this->gfarm_check_mount($output)) { // shortcut
-			$this->debug("auth->gfarm_check_mount() output=" . $output);
+		// authenticated() (CHECK_AUTH) and gfarm_check_mount() (CHECK_MOUNT)
+		// in one gfarm-mount process: this is called on every request.
+		$status = $this->gfarm_check_auth_mount($output);
+		$this->debug("gfarm_check_auth_mount() status=" . $status . " output=" . $output);
+		if ($status === self::CHECK_AUTH_MOUNT_OK) { // shortcut
 			// already mounted
 			return;
 		}
+		$auth_ok = ($status === self::CHECK_AUTH_MOUNT_NOT_MOUNTED);
 
 		$conf_init = false;
 		if (! $this->auth->conf_ready()) {
@@ -389,6 +391,11 @@ class Gfarm extends \OC\Files\Storage\Local {
 	}
 
 	private function mount_common($mode, &$output) {
+		return $this->mount_common_status($mode, $output) === 0;
+	}
+
+	// returns the exit status of gfarm-mount
+	private function mount_common_status($mode, &$output): int {
 		$timeout = self::gfarm_mount_timeout();
 		$command = self::GFARM_MOUNT
 				   . " "
@@ -425,11 +432,7 @@ class Gfarm extends \OC\Files\Storage\Local {
 			// temporary failure (not an authentication error)
 			throw new \OCP\Files\StorageNotAvailableException($message);
 		}
-		if ($retval === 0) {
-			return true;
-		} else {
-			return false;
-		}
+		return (int)$retval;
 	}
 
 	public function gfarm_check_mount(&$output) {
@@ -440,6 +443,16 @@ class Gfarm extends \OC\Files\Storage\Local {
 	public function gfarm_check_auth(&$output) {
 		//$this->debug("gfarm_check_auth");
 		return $this->mount_common("CHECK_AUTH", $output);
+	}
+
+	// exit status of "gfarm-mount CHECK_AUTH_MOUNT"
+	// (SEE ALSO: gfarm-mount)
+	public const CHECK_AUTH_MOUNT_OK = 0;           // authenticated and mounted
+	public const CHECK_AUTH_MOUNT_NOT_MOUNTED = 1;  // authenticated, not mounted
+	public const CHECK_AUTH_MOUNT_AUTH_FAILED = 2;  // not authenticated
+
+	public function gfarm_check_auth_mount(&$output): int {
+		return $this->mount_common_status("CHECK_AUTH_MOUNT", $output);
 	}
 
 	public function gfarm_mount($remount, &$output) {

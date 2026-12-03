@@ -152,6 +152,17 @@ case "$mode" in
         check_auth || exit $?
         exit 0
         ;;
+    CHECK_AUTH_MOUNT)
+        # CHECK_AUTH and CHECK_MOUNT in one process (called on every request)
+        # SEE ALSO: Gfarm::CHECK_AUTH_MOUNT_* in lib/Storage/Gfarm.php
+        if ! check_auth; then
+            exit 2  # not authenticated
+        fi
+        if ! check_mount_quick; then
+            exit 1  # authenticated, not mounted
+        fi
+        exit 0
+        ;;
     *)
         LOG_ERR "unknown mode: $mode"
         exit 1
