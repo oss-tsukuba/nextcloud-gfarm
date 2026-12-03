@@ -67,7 +67,6 @@ class MountpointsCleanup extends TimedJob {
 		$configs = $service->getStorageForAllUsers();
 
 		$mountpoint_list = array();
-		$init_failed = false;
 
 		foreach ($configs as $config) {
 			// OCA\Files_External\Lib\Backend\Backend
@@ -88,8 +87,6 @@ class MountpointsCleanup extends TimedJob {
 			} catch (Throwable $e) {
 				// Exception and Error (TypeError etc.)
 				$this->debug($e->__toString());
-				// The mountpoint of this entry is unknown.
-				$init_failed = true;
 				// next entry
 				continue;
 			}
@@ -122,11 +119,11 @@ class MountpointsCleanup extends TimedJob {
 				}
 			}
 		}
-		// Remove leftover files only when all mountpoints are known
-		// and the list of mounted mountpoints is available.
-		if ($init_failed) {
-			$this->debug("skip cleanup of leftover files: some entries could not be initialized");
-		} elseif ($mounted_list === null) {
+		// Remove leftover files only when the list of mounted mountpoints
+		// is available.  Files of entries that cannot be initialized now
+		// (e.g. temporary errors) may be removed; they are created again
+		// from the configuration when the storage is mounted.
+		if ($mounted_list === null) {
 			$this->debug("skip cleanup of leftover files: cannot get mounted list");
 		} else {
 			$this->cleanup_unconfigured_files($pool, $mountpoint_list, $mounted_list);
@@ -141,6 +138,15 @@ class MountpointsCleanup extends TimedJob {
 	// Safety: entries of configured or mounted mountpoints, entries newer
 	// than 10 minutes and entries on another filesystem are never touched.
 	// No recursion (one level only).
+	private function jwt_agent_stop($mountpoint) {
+		try {
+			class_exists(Storage\Gfarm::class);  // defines GfarmAuthXOAuth2JWTAgent
+			Storage\GfarmAuthXOAuth2JWTAgent::jwt_agent_stop($this, $mountpoint);
+		} catch (Throwable $e) {
+			$this->debug($e->__toString());
+		}
+	}
+
 	private function cleanup_unconfigured_files($pool, $mountpoint_list, $mounted_list) {
 		if (! $pool) {
 			return;
@@ -181,6 +187,11 @@ class MountpointsCleanup extends TimedJob {
 					$this->info("removed leftover file: " . $path);
 				}
 			} elseif (is_dir($path)) {
+				if (substr($path, -4) === '.jwt') {
+					// stop jwt-agent before removing its token file
+					// (<mountpoint>.jwt/token.jwt)
+					$this->jwt_agent_stop(substr($path, 0, -4));
+				}
 				foreach (scandir($path) as $sub) {
 					if ($sub === '.' || $sub === '..') {
 						continue;
