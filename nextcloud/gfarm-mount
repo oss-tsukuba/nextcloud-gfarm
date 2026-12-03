@@ -174,17 +174,24 @@ lock_expired()
 }
 
 lock_waited=0
+lock_owned=0
 lock_and_wait()
 {
     max_wait=120
     # Bash's SECONDS variable tracks elapsed seconds since the shell started.
     wait_start=$SECONDS
-    while ! mkdir "$lockfile" > /dev/null 2>&1; do
+    while true; do
+        if mkdir "$lockfile" > /dev/null 2>&1; then
+            lock_owned=1
+            break
+        fi
         # another process holds the lock (mounting now)
         lock_waited=1
         if lock_expired; then
             LOG_WARN "stale lock may be left behind: lockfile=${lockfile}; continuing without lock"
             # Treat a sufficiently old lock directory as a leftover lock and stop waiting.
+            # The leftover lock is removed when this process exits.
+            lock_owned=1
             break
         fi
         if [ $((SECONDS - wait_start)) -ge ${max_wait} ]; then
@@ -200,7 +207,13 @@ lock_and_wait()
 
 unlock()
 {
-    rmdir "$lockfile" || :
+    # Remove the lock only when this process owns it (or has taken over a
+    # stale one).  The EXIT trap also runs when this process is killed
+    # while waiting for the lock (e.g. by the timeout of the PHP side), and
+    # it must not remove the lock of the process that is mounting now.
+    if [ $lock_owned -eq 1 ]; then
+        rmdir "$lockfile" || :
+    fi
 }
 
 check_mount()
@@ -223,6 +236,12 @@ check_mount()
 }
 
 trap unlock EXIT
+# Without these traps, bash killed by a signal while waiting for a command
+# substitution (e.g. $(gfsched ...)) exits without running the EXIT trap,
+# and the lock is left behind (stale lock).  "exit" runs the EXIT trap.
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'exit 129' HUP
 
 lock_and_wait
 
