@@ -1073,11 +1073,11 @@ EOF;
 	public static function jwt_agent_stop($logobj, $mountpoint) {
 		$token_file = $mountpoint . self::TOKEN_FILE;
 		if (is_file($token_file)) {
-			$stop = "JWT_USER_PATH='$token_file' " . self::JWT_AGENT . " --stop";
+			$stop = 'JWT_USER_PATH=' . escapeshellarg($token_file) . ' ' . self::JWT_AGENT . ' --stop';
 			$output = null;
 			exec($stop, $output, $retval);
 			if ($retval !== 0) {
-				$status = "JWT_USER_PATH='$token_file' " . self::JWT_AGENT . " --status";
+				$status = 'JWT_USER_PATH=' . escapeshellarg($token_file) . ' ' . self::JWT_AGENT . ' --status';
 				$output = null;
 				exec($status, $output, $retval);
 				if ($retval === 0) {
