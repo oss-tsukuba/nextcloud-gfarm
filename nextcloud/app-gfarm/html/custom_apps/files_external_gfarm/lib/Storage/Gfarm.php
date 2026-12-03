@@ -47,9 +47,21 @@ class Gfarm extends \OC\Files\Storage\Local {
 			. ", gfarm_user=" . $this->user
 			. ", gfarm_dir=" . $this->gfarm_dir
 			. ", secureconn=" . print_r($this->secureconn, true)
-			. ", mountpoint=" . $this->mountpoint
+			. ", mountpoint=" . self::mask_mountpoint($this->mountpoint)
 			. ", auth_scheme=" . $this->auth_scheme
 			. "} ";
+	}
+
+	// Do not write the hash part of the mountpoint name to logs.
+	private static function mask_mountpoint($mp) {
+		if (! is_string($mp)) {
+			return '';
+		}
+		$pos = strrpos($mp, '_');
+		if ($pos === false) {
+			return $mp;
+		}
+		return substr($mp, 0, $pos + 1 + 6) . '...';
 	}
 
 	public function debug($message) {
@@ -268,8 +280,6 @@ class Gfarm extends \OC\Files\Storage\Local {
 		$hash_src =  $id . $password . $url;
 		//$this->debug($hash_src);
 
-		#$hash_algo = 'sha512/224';
-		$hash_algo = 'sha1';
 
 		$pattern = '/[^\w\d]+/';
 		$replacement = '';
@@ -281,8 +291,15 @@ class Gfarm extends \OC\Files\Storage\Local {
 		$bn = preg_replace($pattern, $replacement, $bn);
 		$bn = mb_strimwidth($bn, 0, 16, '..', 'utf8');
 
+		// Keyed hash (HMAC) with the per-instance secret instead of a plain
+		// unsalted hash of the password: the mountpoint name is visible in
+		// logs, ps and mount. 20 bytes = the same length as sha1.
+		$secret = (string)$this->config->getSystemValue('secret', '');
+		if ($secret === '') {
+			$secret = (string)$this->config->getSystemValue('instanceid', '');
+		}
 		// base64 for filename
-		$hash_str = base64_encode(hash($hash_algo, $hash_src, true));
+		$hash_str = base64_encode(substr(hash_hmac('sha256', $hash_src, $secret, true), 0, 20));
 		$hash_str = str_replace('/', '-', $hash_str);
 		$hash_str = str_replace('=', '', $hash_str);
 
