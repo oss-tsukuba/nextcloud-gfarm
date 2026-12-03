@@ -1,3 +1,36 @@
+Release note for Nextcloud-Gfarm 2.3.0
+======================================
+
+[unreleased]
+
+Security fix
+* the jwt-server URL for "XOAUTH2+jwt-agent" is restricted to the
+  URLs specified by the administrator (JWT_SERVER_URLS); the
+  authentication method is disabled if JWT_SERVER_URLS is empty
+* limit the number of jwt-agent processes per user
+  (JWT_AGENT_MAX_PER_USER)
+* the Gfarm directory must be an absolute path
+* use a keyed hash for mountpoint names, and mask it in logs
+* remove leftover credential files of deleted storages
+* "Insecure connection" is allowed only when the administrator sets
+  GFARM_ALLOW_INSECURE_CONN=1
+
+Updated feature
+* update default version to Gfarm 2.8.11 and gfarm2fs 3.0.0 (FUSE 3)
+* gfarm2fs runs multithreaded
+
+Bug fix
+* do not show an empty directory when gfarm2fs is not mounted, which
+  could remove the file cache and the shares
+* fix an infinite wait for a stale lock of gfarm-mount
+* do not remount when another process has just mounted the storage
+* fix editing personal Gfarm storages on Nextcloud 34
+* the cleanup job did not catch PHP errors
+* do not save the detection result of authentication methods when
+  gfstatus fails
+
+See "Upgrade notes" in README.md before upgrading.
+
 Release note for Nextcloud-Gfarm 2.2.1
 ======================================
 

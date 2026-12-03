@@ -418,6 +418,38 @@ You can describe docker-compose.override.yml to change logging driver.
 - or run `make build-nocache` to update packages forcibly
 - and run `make reborn`
 
+## Upgrade notes (from 2.2.1 or earlier)
+
+Some existing external storages may stop working after the upgrade
+because of the following security changes.  Check them before
+upgrading.
+
+- "XOAUTH2+jwt-agent" storages
+  - The jwt-server URL is chosen by the administrator.  Set
+    `JWT_SERVER_URLS` in `config.env`.  If it is empty (default),
+    "XOAUTH2+jwt-agent" is disabled and is not shown, and existing
+    storages using it cannot be mounted nor edited.
+  - The URL specified in each storage must be one of `JWT_SERVER_URLS`
+    (or empty for the first one).
+  - The number of "XOAUTH2+jwt-agent" personal storages per user is
+    limited by `JWT_AGENT_MAX_PER_USER` (default: 5).
+- "Insecure connection" storages
+  - Allowed only when `GFARM_ALLOW_INSECURE_CONN=1` is set in
+    `config.env` (required for Gfarm 2.7 servers without TLS).
+    Otherwise existing storages with "Insecure connection" cannot be
+    mounted, and they are unmounted automatically.
+- "Gfarm directory"
+  - Must be an absolute path (starting with `/`) without `,` or `\`.
+  - Storages with other directories cannot be mounted.  Changing the
+    "Gfarm directory" of a storage changes its storage ID, so the file
+    cache and the shares (including public links) of the storage are
+    lost.  Create the shares again after changing it.
+- Mountpoints
+  - Mountpoint names in the container are changed (keyed hash), so all
+    Gfarm storages are mounted again under the new names after the
+    upgrade.  The file cache and the shares are not affected.
+- gfarm2fs runs multithreaded (`-s` is not specified).
+
 ## Upgrade to a newer Nextcloud
 
 - create backup (See `Backup and Restore` section)
