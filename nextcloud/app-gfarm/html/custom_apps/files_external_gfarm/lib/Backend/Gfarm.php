@@ -24,7 +24,7 @@ class BackendGfarm extends Backend {
 			->addParameters([
 				(new DefinitionParameter('gfarm_dir',
 										$l->t('Gfarm directory')))
-				->setTooltip($l->t('absolute path in Gfarm (e.g. /home/user1)')),
+				->setTooltip($l->t('absolute path in Gfarm without "," or "\\" (e.g. /home/user1)')),
 
 				(new DefinitionParameter('insecureconn', $l->t('Insecure connection')))
 				->setType(DefinitionParameter::VALUE_BOOLEAN)
@@ -44,8 +44,14 @@ class BackendGfarm extends Backend {
 	// An absolute path makes the boundary unambiguous, so that the IDs of
 	// different users do not collide (e.g. "user10" + "/d" and
 	// "user1" + "0/d").
+	// gfarm_dir is passed to gfarm2fs as "-o subdir=<gfarm_dir>", and FUSE
+	// splits option strings at ',' (and handles '\\' as an escape), so
+	// these characters (and control characters) are not allowed;
+	// otherwise other FUSE options could be injected.
 	public static function is_valid_gfarm_dir($gfarm_dir): bool {
-		return is_string($gfarm_dir) && substr($gfarm_dir, 0, 1) === '/';
+		return is_string($gfarm_dir) && substr($gfarm_dir, 0, 1) === '/'
+			&& strpbrk($gfarm_dir, ",\\") === false
+			&& preg_match('/[\x00-\x1f\x7f]/', $gfarm_dir) !== 1;
 	}
 
 	public static function is_insecureconn($insecureconn): bool {

@@ -129,7 +129,7 @@ class Gfarm extends \OC\Files\Storage\Local {
 		}
 		// SEC-2 (SEE ALSO: Backend\Gfarm::is_valid_gfarm_dir())
 		if (! BackendGfarm::is_valid_gfarm_dir($arguments['gfarm_dir'])) {
-			throw $this->invalid_arg_exception('Gfarm directory must be an absolute path');
+			throw $this->invalid_arg_exception('Gfarm directory must be an absolute path without "," or "\\"');
 		}
 		if (! self::is_valid_param($arguments['password'])) {
 			throw $this->invalid_arg_exception('no password');
