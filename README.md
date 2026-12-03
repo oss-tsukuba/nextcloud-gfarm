@@ -198,6 +198,7 @@ Default is specified by `docker-compose.yml`.
 - XOAUTH2_USER_CLAIM: xoauth2_user_claim for sasl.xoauth2 authentication
 - JWT_SERVER_URLS: comma-separated list of jwt-server URLs allowed for "XOAUTH2+jwt-agent" (the first one is the default). If empty, "XOAUTH2+jwt-agent" is disabled and not shown. Users cannot specify other URLs.
 - JWT_AGENT_MAX_PER_USER: maximum number of "XOAUTH2+jwt-agent" personal storages (jwt-agent processes) per Nextcloud user (default: 5, 0: unlimited)
+- GFARM_MOUNT_TIMEOUT: timeout in seconds of mounting a Gfarm storage (gfarm-mount) (default: 60, 0: no timeout).  When a Gfarm server does not respond, the request fails with "storage not available" instead of hanging.  It should be shorter than the timeout of the reverse proxy.
 
 ### Gfarm parameters only when NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1
 

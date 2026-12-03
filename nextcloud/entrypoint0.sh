@@ -40,6 +40,7 @@ export MYPROXY_USER=${MYPROXY_USER}
 export GSI_PROXY_HOURS=${GSI_PROXY_HOURS}
 export JWT_SERVER_URLS=$(printf %q "${JWT_SERVER_URLS}")
 export JWT_AGENT_MAX_PER_USER=$(printf %q "${JWT_AGENT_MAX_PER_USER}")
+export GFARM_MOUNT_TIMEOUT=$(printf %q "${GFARM_MOUNT_TIMEOUT}")
 
 export TZ=${TZ}
 

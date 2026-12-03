@@ -372,7 +372,24 @@ class Gfarm extends \OC\Files\Storage\Local {
 		}
 	}
 
+	// Timeout of gfarm-mount in seconds (GFARM_MOUNT_TIMEOUT, 0: no
+	// timeout).  gfarm-mount may hang (e.g. gfsched or gfarm2fs when a
+	// Gfarm server does not respond), and then the request (e.g. login)
+	// hangs until the reverse proxy times out.
+	public const GFARM_MOUNT_TIMEOUT_DEFAULT = 60;
+	// exit status of timeout(1): timed out, or killed by -k
+	private const TIMEOUT_EXIT_STATUS = array(124, 137);
+
+	private static function gfarm_mount_timeout(): int {
+		$t = getenv('GFARM_MOUNT_TIMEOUT');
+		if ($t === false || trim($t) === '') {
+			return self::GFARM_MOUNT_TIMEOUT_DEFAULT;
+		}
+		return max(0, (int)$t);
+	}
+
 	private function mount_common($mode, &$output) {
+		$timeout = self::gfarm_mount_timeout();
 		$command = self::GFARM_MOUNT
 				   . " "
 				   . $mode
@@ -391,12 +408,23 @@ class Gfarm extends \OC\Files\Storage\Local {
 				   . " "
 				   . escapeshellarg($this->debug_traceid)
 				   ;
+		if ($timeout > 0) {
+			// -k: SIGKILL if gfarm-mount does not exit 10 seconds after SIGTERM
+			$command = 'timeout -k 10 ' . $timeout . ' ' . $command;
+		}
 		$output = null;
 		$retval = null;
 		$lines = null;
 		exec($command, $lines, $retval);
 		$output = implode($lines);
 		#$this->debug("command output=" . $output);
+		if ($timeout > 0 && in_array($retval, self::TIMEOUT_EXIT_STATUS, true)) {
+			$message = 'gfarm-mount ' . $mode . ' timed out after ' . $timeout
+				. ' seconds (GFARM_MOUNT_TIMEOUT)';
+			$this->error($message);
+			// temporary failure (not an authentication error)
+			throw new \OCP\Files\StorageNotAvailableException($message);
+		}
 		if ($retval === 0) {
 			return true;
 		} else {
