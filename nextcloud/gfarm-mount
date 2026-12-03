@@ -43,6 +43,8 @@ mask_hash()
 
 LOG_DEBUG()
 {
+    # return early: mask_hash forks processes (called on every request)
+    [ "${NEXTCLOUD_GFARM_DEBUG:-0}" -eq 1 ] || return 0
     #echo >&2 DEBUG "[${trace_id}] $@"
     DEBUG "[${trace_id}] $(mask_hash "$@")"
 }
