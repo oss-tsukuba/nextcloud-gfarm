@@ -1,3 +1,23 @@
+Release note for Nextcloud-Gfarm 2.3.1
+======================================
+
+[unreleased]
+
+Bug fix
+* when several requests found the same stale lock of gfarm-mount at
+  the same time, they mounted the storage concurrently, and the storage
+  could be unmounted and made unavailable for up to 10 minutes
+  (introduced in 2.3.0)
+* fix a performance regression in 2.3.0: gfarm-mount processed log
+  messages even when debug was disabled
+
+Updated feature
+* check the authentication and the mount in one gfarm-mount process,
+  and do not run id and whoami in config.sh; gfarm-mount takes about
+  27% less time per request than in 2.2.1
+* regression test: test concurrent requests with a stale lock, and
+  tolerate other requests during the test
+
 Release note for Nextcloud-Gfarm 2.3.0
 ======================================
 
