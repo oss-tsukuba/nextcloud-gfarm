@@ -34,23 +34,30 @@ if [ -n "${jwt_user_path}" ]; then
     export JWT_USER_PATH
 fi
 
+# Mask the hash part of mountpoint names (27 characters after "_")
+# SEE ALSO: Gfarm::mask_hash() in lib/Storage/Gfarm.php
+mask_hash()
+{
+    printf '%s\n' "$*" | sed -E 's/_([A-Za-z0-9+-]{6})[A-Za-z0-9+-]{21}([^A-Za-z0-9+-]|$)/_\1...\2/g'
+}
+
 LOG_DEBUG()
 {
     #echo >&2 DEBUG "[${trace_id}] $@"
-    DEBUG "[${trace_id}] $@"
+    DEBUG "[${trace_id}] $(mask_hash "$@")"
 }
 
 LOG_WARN()
 {
-    WARN "[${trace_id}] $@"
+    WARN "[${trace_id}] $(mask_hash "$@")"
 }
 
 LOG_ERR()
 {
     # stdout for Exception
-    echo "$@"
+    mask_hash "$@"
     #echo >&2 ERR "[${trace_id}] $@"
-    ERR "[${trace_id}] $@"
+    ERR "[${trace_id}] $(mask_hash "$@")"
 }
 
 LOG_DEBUG "$@"
@@ -111,9 +118,16 @@ check_auth()
 
 check_mount_quick()
 {
-    # ex. www-data    1576       1  0 14:54 ?        00:00:00 gfarm2fs -s -o loglevel=info,nonempty,modules=subdir,entry_timeout=60,negative_timeout=5,attr_timeout=60,gfs_stat_timeout=60,auto_cache,big_writes -o subdir=/abcdefghijklmn /tmp/gf/A_user1_abcdefghijklmn_V2ZCNfLhrHgUSKNDnFjRirqOlLo
+    # ex. www-data    1576       1  0 14:54 ?        00:00:00 gfarm2fs -o loglevel=info,modules=subdir,entry_timeout=60,negative_timeout=5,attr_timeout=60,gfs_stat_timeout=60,auto_cache -o subdir=/abcdefghijklmn /tmp/gf/A_user1_abcdefghijklmn_V2ZCNfLhrHgUSKNDnFjRirqOlLo
     if ps -u $MYNAME -f -ww | grep -q " [g]farm2fs .* ${mountpoint}\$"; then
-        return 0
+        # Check the actual mount as well as the process.  A leftover
+        # gfarm2fs process without a mount must not be regarded as mounted,
+        # or the empty mountpoint directory is served as a storage and
+        # the filecache (and shares on it) are lost.
+        if awk -v mp="${mountpoint}" '$2 == mp && $3 == "fuse.gfarm2fs" {found=1} END {exit !found}' /proc/mounts; then
+            return 0
+        fi
+        return 1
     else
         return 1
     fi
@@ -159,15 +173,25 @@ lock_expired()
     return 1
 }
 
+lock_waited=0
+lock_owned=0
 lock_and_wait()
 {
     max_wait=120
     # Bash's SECONDS variable tracks elapsed seconds since the shell started.
     wait_start=$SECONDS
-    while ! mkdir "$lockfile" > /dev/null 2>&1; do
+    while true; do
+        if mkdir "$lockfile" > /dev/null 2>&1; then
+            lock_owned=1
+            break
+        fi
+        # another process holds the lock (mounting now)
+        lock_waited=1
         if lock_expired; then
             LOG_WARN "stale lock may be left behind: lockfile=${lockfile}; continuing without lock"
             # Treat a sufficiently old lock directory as a leftover lock and stop waiting.
+            # The leftover lock is removed when this process exits.
+            lock_owned=1
             break
         fi
         if [ $((SECONDS - wait_start)) -ge ${max_wait} ]; then
@@ -183,7 +207,13 @@ lock_and_wait()
 
 unlock()
 {
-    rmdir "$lockfile" || :
+    # Remove the lock only when this process owns it (or has taken over a
+    # stale one).  The EXIT trap also runs when this process is killed
+    # while waiting for the lock (e.g. by the timeout of the PHP side), and
+    # it must not remove the lock of the process that is mounting now.
+    if [ $lock_owned -eq 1 ]; then
+        rmdir "$lockfile" || :
+    fi
 }
 
 check_mount()
@@ -206,8 +236,22 @@ check_mount()
 }
 
 trap unlock EXIT
+# Without these traps, bash killed by a signal while waiting for a command
+# substitution (e.g. $(gfsched ...)) exits without running the EXIT trap,
+# and the lock is left behind (stale lock).  "exit" runs the EXIT trap.
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'exit 129' HUP
 
 lock_and_wait
+
+# If another process has just mounted it while this process was waiting
+# for the lock, do not remount: unmounting it here would make the
+# storage unavailable for the requests using the new mount.
+if [ $remount -eq 1 ] && [ $lock_waited -eq 1 ] && check_mount_quick; then
+    LOG_DEBUG "mounted by another process while waiting for the lock"
+    exit 0
+fi
 
 if [ $remount -eq 1 ]; then
     if umount_gfarm2fs "${mountpoint}" 2> /dev/null; then

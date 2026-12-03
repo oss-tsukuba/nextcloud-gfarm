@@ -48,16 +48,10 @@ class AuthMechanismGfarm extends AuthMechanism {
 
 	// StorageModifierTrait
 	public function manipulateStorageConfig(StorageConfig &$storage, ?IUser $iuser = null) {
-		// $iuser (session user) is not used
-
 		$scheme = $this->getScheme();
 		$storage->setBackendOption(self::SCHEME_KEY_PREFIX . $scheme, true);
 
 		$storage->setBackendOption('manipulated', true);
-
-		$type = $storage->getType();
-		// StorageConfig::MOUNT_TYPE_*
-		$storage->setBackendOption('mount_type', $type);
 
 		// @see https://github.com/nextcloud/server/commit/1a5b545fe82ff4d21aac57762ae4a2a3082a0b11
 		$personalType = 2;  // From html/apps/files_external/lib/Lib/StorageConfig.php
@@ -66,12 +60,29 @@ class AuthMechanismGfarm extends AuthMechanism {
 		} elseif (defined(StorageConfig::class . '::MOUNT_TYPE_PERSONAl')) {
 			$personalType = StorageConfig::MOUNT_TYPE_PERSONAl;
 		}
+		$adminType = 1;  // StorageConfig::MOUNT_TYPE_ADMIN
+
+		$type = $storage->getType();
+		if ($type === null) {
+			// The type is not set yet when called from the controllers
+			// (create, update, status check).  UserStoragesController
+			// passes the session user ($iuser), GlobalStoragesController
+			// does not.  Do not leave null: mount_type is returned to the
+			// client and sent back on update, and null is rejected by
+			// DBConfigService::setConfig() (TypeError on NC34).
+			$type = ($iuser !== null) ? $personalType : $adminType;
+		}
+		// StorageConfig::MOUNT_TYPE_*
+		$storage->setBackendOption('mount_type', $type);
 
 		$owner = self::ADMIN_NAME;
 		if ($type === $personalType) {
 			$values = $storage->getApplicableUsers();
 			if (count($values) > 0) {
 				$owner = $values[0];
+			} elseif ($iuser !== null) {
+				// not applied yet when called from UserStoragesController
+				$owner = $iuser->getUID();
 			} else {
 				throw new \UnexpectedValueException(
 					'no owner of StorageConfig::MOUNT_TYPE_PERSONAL');

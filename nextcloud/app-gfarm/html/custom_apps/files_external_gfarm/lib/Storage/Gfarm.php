@@ -10,6 +10,8 @@ use OCP\IConfig;
 use OCA\Files_External\Lib\StorageConfig;
 
 use OCA\Files_external_gfarm\Auth\AuthMechanismGfarm;
+use OCA\Files_external_gfarm\Auth\XOAuth2JWTAgent;
+use OCA\Files_external_gfarm\Backend\Gfarm as BackendGfarm;
 
 class Gfarm extends \OC\Files\Storage\Local {
 	//const APP_NAME = 'files_external_gfarm';
@@ -52,18 +54,29 @@ class Gfarm extends \OC\Files\Storage\Local {
 			. "} ";
 	}
 
+	// Mask the hash part of mountpoint names in a message for logs and
+	// exceptions: "<METHOD>_<USER>_<BASENAME>_<HASH>" where HASH is 27
+	// characters of base64 ('/' replaced by '-', no padding).  The first 6
+	// characters are kept to distinguish mountpoints.  This also masks
+	// file names derived from the mountpoint (e.g. "<mountpoint>.jwt").
+	// SEE ALSO: mask_hash() in gfarm-mount
+	public static function mask_hash($message) {
+		return preg_replace('/_([A-Za-z0-9+\-]{6})[A-Za-z0-9+\-]{21}(?![A-Za-z0-9+\-])/',
+							'_$1...', (string)$message);
+	}
+
 	public function debug($message) {
 		if ($this->enable_debug) {
-			syslog(LOG_DEBUG, $this->log_prefix() . $message);
+			syslog(LOG_DEBUG, self::mask_hash($this->log_prefix() . $message));
 		}
 	}
 
 	public function info($message) {
-		syslog(LOG_INFO, $this->log_prefix() . $message);
+		syslog(LOG_INFO, self::mask_hash($this->log_prefix() . $message));
 	}
 
 	public function error($message) {
-		syslog(LOG_ERR, $this->log_prefix() . $message);
+		syslog(LOG_ERR, self::mask_hash($this->log_prefix() . $message));
 	}
 
 	private function exception_params() {
@@ -77,12 +90,12 @@ class Gfarm extends \OC\Files\Storage\Local {
 
 	public function invalid_arg_exception($message) {
 		$this->error($message);  // print empty arguments
-		return new \InvalidArgumentException($message);
+		return new \InvalidArgumentException(self::mask_hash($message));
 	}
 
 	public function auth_exception($message) {
 		$this->error($message);
-		return new StorageAuthException($message  . $this->exception_params());
+		return new StorageAuthException(self::mask_hash($message . $this->exception_params()));
 	}
 
 	public function stacktrace() {
@@ -114,6 +127,10 @@ class Gfarm extends \OC\Files\Storage\Local {
 		if (! self::is_valid_param($arguments['gfarm_dir'])) {
 			throw $this->invalid_arg_exception('no Gfarm directory');
 		}
+		// SEC-2 (SEE ALSO: Backend\Gfarm::is_valid_gfarm_dir())
+		if (! BackendGfarm::is_valid_gfarm_dir($arguments['gfarm_dir'])) {
+			throw $this->invalid_arg_exception('Gfarm directory must be an absolute path without "," or "\\"');
+		}
 		if (! self::is_valid_param($arguments['password'])) {
 			throw $this->invalid_arg_exception('no password');
 		}
@@ -142,10 +159,14 @@ class Gfarm extends \OC\Files\Storage\Local {
 		// parameters ---------------------------------------
 		$this->secureconn = true; // default
 		if (isset($arguments['insecureconn'])) {
-			$insecureconn = $arguments['insecureconn'];
-			if ($insecureconn === 1 || $insecureconn === true) {
+			if (BackendGfarm::is_insecureconn($arguments['insecureconn'])) {
 				$this->secureconn = false;
 			}
+		}
+		// Plaintext connections (sharedsecret, gsi_auth, sasl_auth) can be
+		// allowed only by the administrator.
+		if (! $this->secureconn && ! BackendGfarm::insecureconn_allowed()) {
+			throw $this->invalid_arg_exception('insecure connection is not allowed by the administrator (GFARM_ALLOW_INSECURE_CONN)');
 		}
 		$this->gfarm_dir = $arguments['gfarm_dir'];
 		$this->user = $arguments['user'];
@@ -254,9 +275,10 @@ class Gfarm extends \OC\Files\Storage\Local {
 	}
 
 	private function mountpoint_init() {
-		// return "/tmp/gf/<METHOD>_<USER>_<BASENAME>_<HASH(base64)>"
+		// return "/gf/<METHOD>_<USER>_<BASENAME>_<HASH(base64)>"
 		// id = id_init()
-		// HASH = base64_encode(hash(id+password+url))
+		// HASH = base64_encode(HMAC-SHA256(id+password+url, secret)[0:20])
+		// (27 characters; see mask_hash())
 		$method = $this->auth->auth_method();
 		$user = $this->auth->username();
 		$gfarm_dir = $this->gfarm_dir;
@@ -268,8 +290,6 @@ class Gfarm extends \OC\Files\Storage\Local {
 		$hash_src =  $id . $password . $url;
 		//$this->debug($hash_src);
 
-		#$hash_algo = 'sha512/224';
-		$hash_algo = 'sha1';
 
 		$pattern = '/[^\w\d]+/';
 		$replacement = '';
@@ -281,8 +301,17 @@ class Gfarm extends \OC\Files\Storage\Local {
 		$bn = preg_replace($pattern, $replacement, $bn);
 		$bn = mb_strimwidth($bn, 0, 16, '..', 'utf8');
 
+		// Keyed hash (HMAC) with the per-instance secret instead of a plain
+		// unsalted hash of the password: the mountpoint name is visible in
+		// logs, ps and mount. 20 bytes = the same length as sha1.
+		$secret = (string)$this->config->getSystemValue('secret', '');
+		if ($secret === '') {
+			// instanceid is not secret: do not fall back to it
+			throw new \OCP\Files\StorageNotAvailableException(
+				'secret is not set in config.php');
+		}
 		// base64 for filename
-		$hash_str = base64_encode(hash($hash_algo, $hash_src, true));
+		$hash_str = base64_encode(substr(hash_hmac('sha256', $hash_src, $secret, true), 0, 20));
 		$hash_str = str_replace('/', '-', $hash_str);
 		$hash_str = str_replace('=', '', $hash_str);
 
@@ -343,7 +372,24 @@ class Gfarm extends \OC\Files\Storage\Local {
 		}
 	}
 
+	// Timeout of gfarm-mount in seconds (GFARM_MOUNT_TIMEOUT, 0: no
+	// timeout).  gfarm-mount may hang (e.g. gfsched or gfarm2fs when a
+	// Gfarm server does not respond), and then the request (e.g. login)
+	// hangs until the reverse proxy times out.
+	public const GFARM_MOUNT_TIMEOUT_DEFAULT = 60;
+	// exit status of timeout(1): timed out, or killed by -k
+	private const TIMEOUT_EXIT_STATUS = array(124, 137);
+
+	private static function gfarm_mount_timeout(): int {
+		$t = getenv('GFARM_MOUNT_TIMEOUT');
+		if ($t === false || trim($t) === '') {
+			return self::GFARM_MOUNT_TIMEOUT_DEFAULT;
+		}
+		return max(0, (int)$t);
+	}
+
 	private function mount_common($mode, &$output) {
+		$timeout = self::gfarm_mount_timeout();
 		$command = self::GFARM_MOUNT
 				   . " "
 				   . $mode
@@ -362,12 +408,23 @@ class Gfarm extends \OC\Files\Storage\Local {
 				   . " "
 				   . escapeshellarg($this->debug_traceid)
 				   ;
+		if ($timeout > 0) {
+			// -k: SIGKILL if gfarm-mount does not exit 10 seconds after SIGTERM
+			$command = 'timeout -k 10 ' . $timeout . ' ' . $command;
+		}
 		$output = null;
 		$retval = null;
 		$lines = null;
 		exec($command, $lines, $retval);
 		$output = implode($lines);
 		#$this->debug("command output=" . $output);
+		if ($timeout > 0 && in_array($retval, self::TIMEOUT_EXIT_STATUS, true)) {
+			$message = 'gfarm-mount ' . $mode . ' timed out after ' . $timeout
+				. ' seconds (GFARM_MOUNT_TIMEOUT)';
+			$this->error($message);
+			// temporary failure (not an authentication error)
+			throw new \OCP\Files\StorageNotAvailableException($message);
+		}
 		if ($retval === 0) {
 			return true;
 		} else {
@@ -440,9 +497,79 @@ class Gfarm extends \OC\Files\Storage\Local {
 		}
 	}
 
+	// Mount-existence guard.
+	// This class extends Local and its datadir is the gfarm2fs mountpoint.
+	// If gfarm2fs is not mounted, the empty mountpoint directory would be
+	// served as a valid empty storage, and Nextcloud would delete the
+	// filecache recursively, and then the shares (including public links)
+	// on it.  To avoid this, the main entry points check that the
+	// mountpoint is really mounted (st_dev differs from the parent
+	// directory; local stat only, no Gfarm access) and throw
+	// StorageNotAvailableException otherwise.  Nextcloud treats it as a
+	// temporary failure and recovers when the mount comes back.
+	private $mounted_checked_at = 0;
+
+	private function assertMounted(): void {
+		if ($this->mountpoint === null || $this->mountpoint === "__DUMMY__") {
+			return;
+		}
+		$now = time();
+		if (($now - $this->mounted_checked_at) < 5) { // cache for 5 seconds
+			return;
+		}
+		$st_mp = @stat($this->mountpoint);
+		$st_parent = @stat(dirname($this->mountpoint));
+		if ($st_mp === false || $st_parent === false
+			|| $st_mp['dev'] === $st_parent['dev']) {
+			$this->error("assertMounted: not mounted: " . $this->mountpoint);
+			throw new \OCP\Files\StorageNotAvailableException(
+				self::mask_hash('Gfarm mountpoint is not mounted: ' . $this->mountpoint));
+		}
+		$this->mounted_checked_at = $now;
+	}
+
+	// overrides
+	// NOTE: parameters are untyped to be compatible with both old
+	// (untyped) and new (typed, NC31 or later) OC\Files\Storage\Local.
+	public function opendir($path) {
+		$this->assertMounted();
+		return parent::opendir($path);
+	}
+
+	public function getMetaData($path): ?array {
+		$this->assertMounted();
+		return parent::getMetaData($path);
+	}
+
+	public function fopen($path, $mode) {
+		$this->assertMounted();
+		return parent::fopen($path, $mode);
+	}
+
+	public function mkdir($path): bool {
+		$this->assertMounted();
+		return parent::mkdir($path);
+	}
+
+	public function touch($path, $mtime = null): bool {
+		$this->assertMounted();
+		return parent::touch($path, $mtime);
+	}
+
+	public function file_exists($path): bool {
+		$this->assertMounted();
+		return parent::file_exists($path);
+	}
+
+	public function is_dir($path): bool {
+		$this->assertMounted();
+		return parent::is_dir($path);
+	}
+
 	// override
 	public function stat($path): array|false {
 		//$this->debug("stat(" . $path . ")");
+		$this->assertMounted();
 		return parent::stat($path);
 	}
 }
@@ -571,9 +698,12 @@ EOF;
 								 $output_str));
 		}
 
+		// Do not save the result when gfstatus -S failed: it may be a
+		// temporary failure on Gfarm 2.8 or later.
+		$persist = ($retval === 0);
 		$result = false;
 		foreach (array_keys(self::SUPPORT_AUTH) as $t) {
-			$tmp = $this->support_auth_init($lines, $t);
+			$tmp = $this->support_auth_init($lines, $t, $persist);
 			if ($type === $t) {
 				$result = $tmp;
 			}
@@ -581,17 +711,21 @@ EOF;
 		return $result;
 	}
 
-	private function support_auth_init($gfstatus_lines, $type) {
+	private function support_auth_init($gfstatus_lines, $type, $persist = true) {
 		$filename = self::SUPPORT_AUTH[$type];
 		$filepath = $this->gf::GFARM_MOUNTPOINT_POOL . $filename;
 		foreach ($gfstatus_lines as $line) {
 			if (preg_match('/^client auth ' . $type . '/', $line)
 				&& preg_match('/: available/', $line)) {
-				file_put_contents($filepath, "1");
+				if ($persist) {
+					file_put_contents($filepath, "1");
+				}
 				return true;
 			}
 		}
-		file_put_contents($filepath, "0");
+		if ($persist) {
+			file_put_contents($filepath, "0");
+		}
 		return false;
 	}
 
@@ -913,8 +1047,68 @@ EOF;
 		return $this->gf->gfarm_check_auth($output);
 	}
 
+	// SEE ALSO: Auth\XOAuth2JWTAgent::resolve_jwt_server_url()
+	private function allowed_jwt_server_url($url) {
+		if (count(XOAuth2JWTAgent::allowed_jwt_server_urls()) === 0) {
+			throw $this->gf->auth_exception(
+				'XOAUTH2+jwt-agent is disabled: jwt-server URL is not configured by the administrator (JWT_SERVER_URLS)');
+		}
+		$resolved = XOAuth2JWTAgent::resolve_jwt_server_url($url);
+		if ($resolved === null) {
+			throw $this->gf->auth_exception('jwt-server URL is not allowed by the administrator');
+		}
+		return $resolved;
+	}
+
+	// Limit the number of jwt-agent processes per Nextcloud user
+	// (personal storages only; JWT_AGENT_MAX_PER_USER, 0: unlimited).
+	// The owner is recorded in <mountpoint>.jwt/owner, which is removed
+	// with the other files of the mountpoint when it is unmounted or
+	// cleaned up (MountpointsCleanup).
+	public const OWNER_FILE = "owner";
+	public const JWT_AGENT_MAX_PER_USER_DEFAULT = 5;
+
+	private function check_jwt_agent_limit() {
+		$owner = $this->gf->storage_owner;
+		if ($owner === null || $owner === ''
+			|| $owner === AuthMechanismGfarm::ADMIN_NAME) {
+			return;
+		}
+		$max = getenv('JWT_AGENT_MAX_PER_USER');
+		if ($max === false || trim($max) === '') {
+			$max = self::JWT_AGENT_MAX_PER_USER_DEFAULT;
+		} else {
+			$max = (int)$max;
+		}
+		$my_dir = dirname($this->jwt_user_path());
+		if ($max > 0) {
+			$count = 0;
+			$dirs = glob(Gfarm::GFARM_MOUNTPOINT_POOL . '*.jwt', GLOB_ONLYDIR);
+			foreach (($dirs ?: array()) as $dir) {
+				if ($dir === $my_dir) {
+					continue;
+				}
+				$f = $dir . '/' . self::OWNER_FILE;
+				if (is_file($f) && trim((string)@file_get_contents($f)) === $owner) {
+					$count++;
+				}
+			}
+			if ($count >= $max) {
+				throw $this->gf->auth_exception(
+					'too many XOAUTH2+jwt-agent storages for this user (JWT_AGENT_MAX_PER_USER=' . $max . ')');
+			}
+		}
+		if (! is_dir($my_dir)) {
+			@mkdir($my_dir, 0700);
+		}
+		$owner_file = $my_dir . '/' . self::OWNER_FILE;
+		@file_put_contents($owner_file, $owner);
+		@chmod($owner_file, 0600);
+	}
+
 	public function logon(&$output) {
-		$url = $this->gf->url;
+		$url = $this->allowed_jwt_server_url($this->gf->url);
+		$this->check_jwt_agent_limit();
 		$user = $this->gf->user;
 		$passphrase = $this->gf->password;
 		$command = self::JWT_AGENT
@@ -939,11 +1133,11 @@ EOF;
 	public static function jwt_agent_stop($logobj, $mountpoint) {
 		$token_file = $mountpoint . self::TOKEN_FILE;
 		if (is_file($token_file)) {
-			$stop = "JWT_USER_PATH='$token_file' " . self::JWT_AGENT . " --stop";
+			$stop = 'JWT_USER_PATH=' . escapeshellarg($token_file) . ' ' . self::JWT_AGENT . ' --stop';
 			$output = null;
 			exec($stop, $output, $retval);
 			if ($retval !== 0) {
-				$status = "JWT_USER_PATH='$token_file' " . self::JWT_AGENT . " --status";
+				$status = 'JWT_USER_PATH=' . escapeshellarg($token_file) . ' ' . self::JWT_AGENT . ' --status';
 				$output = null;
 				exec($status, $output, $retval);
 				if ($retval === 0) {

@@ -9,7 +9,7 @@ services:
       context: ./nextcloud
       args:
         # use GFARM_SRC_GIT_URL if GFARM_SRC_URL is empty
-        - GFARM_SRC_URL=${GFARM_SRC_URL-https://github.com/oss-tsukuba/gfarm/archive/refs/tags/2.8.11.tar.gz}
+        - GFARM_SRC_URL=${GFARM_SRC_URL-https://github.com/oss-tsukuba/gfarm/archive/refs/tags/2.8.12.tar.gz}
         - GFARM_SRC_GIT_URL=${GFARM_SRC_GIT_URL:-https://github.com/oss-tsukuba/gfarm.git}
         - GFARM_SRC_GIT_BRANCH=${GFARM_SRC_GIT_BRANCH:-2.8}
 
@@ -42,9 +42,13 @@ services:
       - NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=${NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR:-0}
 
       ### Gfarm parameters (if necessary) ############################
+      - GFARM_ALLOW_INSECURE_CONN=${GFARM_ALLOW_INSECURE_CONN:-0}
       - MYPROXY_SERVER=${MYPROXY_SERVER:-}
       - GSI_PROXY_HOURS=${GSI_PROXY_HOURS:-168}
       - XOAUTH2_USER_CLAIM=${XOAUTH2_USER_CLAIM:-}
+      - JWT_SERVER_URLS=${JWT_SERVER_URLS:-}
+      - JWT_AGENT_MAX_PER_USER=${JWT_AGENT_MAX_PER_USER:-5}
+      - GFARM_MOUNT_TIMEOUT=${GFARM_MOUNT_TIMEOUT:-60}
 
       ### Gfarm parameters only when NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1
       - MYPROXY_USER=${MYPROXY_USER:-}

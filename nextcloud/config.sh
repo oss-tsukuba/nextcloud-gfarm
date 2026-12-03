@@ -35,9 +35,13 @@ fi
 #### empty means disabled
 : "${GFARM_CHECK_ONLINE_TIME='*/5 * * * *'}"
 : ${GFARM_CREDENTIAL_EXPIRATION_THRESHOLD:="600"}
+: ${GFARM_ALLOW_INSECURE_CONN:="0"}
 
 : ${GSI_PROXY_HOURS:="168"}
 : ${MYPROXY_SERVER:=""}
+: ${JWT_SERVER_URLS:=""}
+: ${JWT_AGENT_MAX_PER_USER:="5"}
+: ${GFARM_MOUNT_TIMEOUT:="60"}
 : ${MYPROXY_USER:=${GFARM_USER}}
 
 : ${GFARM_ATTR_CACHE_TIMEOUT:="60"}
@@ -117,6 +121,7 @@ TMP_DATA_DIR="${DATA_DIR}.bak"
 LOGDIR="/var/log/nextcloud"
 NEXTCLOUD_LOG_PATH="${LOGDIR}/nextcloud.log"
 
+# multithreaded gfarm2fs (set "-s" to disable multithreading)
 GFARM2FS_DISABLE_MT=""
 MNT_OPT="${GFARM2FS_DISABLE_MT} -o loglevel=${GFARM2FS_LOGLEVEL},modules=subdir,entry_timeout=${FUSE_ENTRY_TIMEOUT},negative_timeout=${FUSE_NEGATIVE_TIMEOUT},attr_timeout=${FUSE_ATTR_TIMEOUT},gfs_stat_timeout=${GFARM_ATTR_CACHE_TIMEOUT},auto_cache"
 
