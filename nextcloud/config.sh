@@ -126,9 +126,18 @@ GFARM2FS_DISABLE_MT=""
 MNT_OPT="${GFARM2FS_DISABLE_MT} -o loglevel=${GFARM2FS_LOGLEVEL},modules=subdir,entry_timeout=${FUSE_ENTRY_TIMEOUT},negative_timeout=${FUSE_NEGATIVE_TIMEOUT},attr_timeout=${FUSE_ATTR_TIMEOUT},gfs_stat_timeout=${GFARM_ATTR_CACHE_TIMEOUT},auto_cache"
 
 NEXTCLOUD_USER="www-data"
-NEXTCLOUD_USER_ID=$(id -u ${NEXTCLOUD_USER})
+# bash builtins only (no id or whoami processes): this file is sourced by
+# gfarm-mount, which is called on every request
+NEXTCLOUD_USER_ID=""
+while IFS=: read -r _name _pw _uid _rest; do
+    if [ "$_name" = "${NEXTCLOUD_USER}" ]; then
+        NEXTCLOUD_USER_ID="$_uid"
+        break
+    fi
+done < /etc/passwd
+unset _name _pw _uid _rest
 
-if [ $(whoami) = "${NEXTCLOUD_USER}" ]; then
+if [ -n "${NEXTCLOUD_USER_ID}" ] && [ "${EUID}" = "${NEXTCLOUD_USER_ID}" ]; then
     SUDO_USER=""
 else
     SUDO_USER="sudo -s -E -u ${NEXTCLOUD_USER}"
