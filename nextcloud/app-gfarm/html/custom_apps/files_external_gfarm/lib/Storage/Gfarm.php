@@ -462,16 +462,16 @@ class Gfarm extends \OC\Files\Storage\Local {
 		}
 	}
 
-	// ==== 2026-07-14 local patch: mount-existence guard ====
-	// 背景: 本クラスは Local 継承で datadir=FUSEマウントポイントのため、FUSEが
-	// 外れて素の空dirが残ると「正常な空ストレージ」として応答してしまい、
-	// NextCloud が filecache を再帰削除→共有(公開リンク)が孤児化・自動削除される
-	// (2026-07-10, 07-13 に実際に発生)。
-	// 対策: 主要な入口でマウント実在を st_dev 比較(マウント中は親dirと必ず異なる。
-	// ローカルstatのみでGfarm通信なし)で検査し、未マウントなら空を返す代わりに
-	// StorageNotAvailableException を投げる。NextCloud はこれを一時障害として扱い、
-	// スキャンは削除なしで中断、復帰後は自動で元に戻る。
-	// 上流(oss-tsukuba/nextcloud-gfarm)へ報告予定のローカル先行パッチ。
+	// Mount-existence guard.
+	// This class extends Local and its datadir is the gfarm2fs mountpoint.
+	// If gfarm2fs is not mounted, the empty mountpoint directory would be
+	// served as a valid empty storage, and Nextcloud would delete the
+	// filecache recursively, and then the shares (including public links)
+	// on it.  To avoid this, the main entry points check that the
+	// mountpoint is really mounted (st_dev differs from the parent
+	// directory; local stat only, no Gfarm access) and throw
+	// StorageNotAvailableException otherwise.  Nextcloud treats it as a
+	// temporary failure and recovers when the mount comes back.
 	private $mounted_checked_at = 0;
 
 	private function assertMounted(): void {
@@ -479,7 +479,7 @@ class Gfarm extends \OC\Files\Storage\Local {
 			return;
 		}
 		$now = time();
-		if (($now - $this->mounted_checked_at) < 5) { // 5秒キャッシュ
+		if (($now - $this->mounted_checked_at) < 5) { // cache for 5 seconds
 			return;
 		}
 		$st_mp = @stat($this->mountpoint);
@@ -493,47 +493,48 @@ class Gfarm extends \OC\Files\Storage\Local {
 		$this->mounted_checked_at = $now;
 	}
 
-	// override (signatures: NC31 OC\Files\Storage\Local)
-	public function opendir(string $path) {
+	// overrides
+	// NOTE: parameters are untyped to be compatible with both old
+	// (untyped) and new (typed, NC31 or later) OC\Files\Storage\Local.
+	public function opendir($path) {
 		$this->assertMounted();
 		return parent::opendir($path);
 	}
 
-	public function getMetaData(string $path): ?array {
+	public function getMetaData($path): ?array {
 		$this->assertMounted();
 		return parent::getMetaData($path);
 	}
 
-	public function fopen(string $path, string $mode) {
+	public function fopen($path, $mode) {
 		$this->assertMounted();
 		return parent::fopen($path, $mode);
 	}
 
-	public function mkdir(string $path): bool {
+	public function mkdir($path): bool {
 		$this->assertMounted();
 		return parent::mkdir($path);
 	}
 
-	public function touch(string $path, ?int $mtime = null): bool {
+	public function touch($path, $mtime = null): bool {
 		$this->assertMounted();
 		return parent::touch($path, $mtime);
 	}
 
-	public function file_exists(string $path): bool {
+	public function file_exists($path): bool {
 		$this->assertMounted();
 		return parent::file_exists($path);
 	}
 
-	public function is_dir(string $path): bool {
+	public function is_dir($path): bool {
 		$this->assertMounted();
 		return parent::is_dir($path);
 	}
-	// ==== end of 2026-07-14 local patch ====
 
 	// override
 	public function stat($path): array|false {
 		//$this->debug("stat(" . $path . ")");
-		$this->assertMounted(); // 2026-07-14 local patch
+		$this->assertMounted();
 		return parent::stat($path);
 	}
 }
