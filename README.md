@@ -5,14 +5,14 @@
 - Nextcloud container with Gfarm backend storage.
   - it extends the official Nextcloud container image.
   - the base Nextcloud container version can be upgraded.
-- This includes an external storage app for Gfarm that enables access to Gfarm file system.
-- (OPTIONAL) It is possible to use Gfarm file system as a system data directory by NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1
+- This includes an external storage app for Gfarm that enables access to the Gfarm file system.
+- (OPTIONAL) It is possible to use the Gfarm file system as the system data directory with NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1
   - It uses a Gfarm system user for all Nextcloud users.
   - It backs up system files and database to Gfarm automatically.
-    - Backup-file of database is encrypted.
+    - The database backup file is encrypted.
   - It restores from Gfarm automatically when local data (docker volume) is empty.
   - Some operations may be slow.
-- Reverse proxy is required in front of the Nextcloud in case of https.
+- A reverse proxy is required in front of Nextcloud when using HTTPS.
   - Docker Compose configuration file example for https is included.
 
 For other details, please refer to
@@ -20,20 +20,22 @@ For other details, please refer to
 
 ## Security Considerations
 
-- Gfarm user's credentials (shared keys or passwords) are stored in Nextcloud's database.
-  - Shared keys or passwords are encrypted by a random secret key in Nextcloud configuration file.
-- Within Nextcloud container, a local user (www-data) accesses Gfarm mountpoints on behalf of Gfarm users.
-- Nextcloud-Gfarm administrators have capability to access Gfarm user's credentials and mounted files within Nextcloud container.
+- Gfarm users' credentials (shared keys or passwords) are stored in Nextcloud's database.
+  - Shared keys or passwords are encrypted with a random secret key in the Nextcloud configuration file.
+- Within the Nextcloud container, a local user (www-data) accesses Gfarm mountpoints on behalf of Gfarm users.
+- Nextcloud-Gfarm administrators can access Gfarm users' credentials and mounted files within the Nextcloud container.
 - Once a Gfarm file has been accessed, the filename is stored in Nextcloud's database.
   - The file contents are not stored in the Nextcloud's database.
-- For additional Nextcloud information, please refer to Nextcloud official pages.
+- Users who are allowed to mount external storages (`Allow users to mount external storage`) can mount Gfarm directories with their own credentials.
+  - The Gfarm servers are specified by the administrator (gfarm2.conf), and the jwt-server URLs are limited to JWT_SERVER_URLS.
+- For additional Nextcloud information, please refer to the official Nextcloud pages.
 
 ## Requirements
 
 - [Docker Engine and Docker Compose v2](https://docs.docker.com/engine/install/)
   - Docker Desktop is not required.
 - Gfarm configuration file (gfarm2.conf)
-  - Gfarm is not required to install on the host OS.
+  - Gfarm does not need to be installed on the host OS.
 - GNU make
 - `/bin/bash`
 - openssl command
@@ -66,7 +68,7 @@ Optional requirements in case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1:
 
 - For external storage
   - GSI + myproxy-logon
-  - XOAUTH2 + jwt-agent (for Gfarm 2.8 or later)
+  - XOAUTH2 + jwt-agent (for Gfarm 2.8 or later, requires JWT_SERVER_URLS)
   - Gfarm shared key
 
 - For system data directory (NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1)
@@ -94,14 +96,14 @@ Optional requirements in case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1:
   - copy gfarm2.conf in GFARM_CONF_DIR
   - copy CA files in GSI_CERTIFICATES_DIR
 - check and edit `docker-compose.override.yml`
-  - It is a symlink.  You need to remove (and copy it from the template) before editing.
+  - It is a symlink.  You need to remove it (and copy it from the template) before editing.
 - run `make check-config` to check configurations.
 - run `make selfsigned-cert-generate` to activate HTTPS when using HTTPS.
   - This is for testing purposes only.  Use an appropriate server certificate.  See below.
 - run `make reborn` to create and start containers.
   - If containers exist, these will be recreated.
   - Persistent data (DB, configuration files, and etc.) is not removed.
-  - In case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1, it is necessary to input password of myproxy-logon or grid-proxy-init for a Gfarm system user if not using a shared secret key authentication.
+  - In case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1, you need to input the password of myproxy-logon or grid-proxy-init for the Gfarm system user unless you use shared key authentication.
 - If not using a self-signed certificate, copy certificate files for HTTPS to `nextcloud-gfarm-revproxy-1:/etc/nginx/certs` volume.
   - NOTE: HTTPS port is disabled when certificate files do not exist.
   - prepare the following files
@@ -121,12 +123,12 @@ Optional requirements in case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1:
   - username: `admin`
   - password: <value of `./secrets/nextcloud_admin_password`>
 - Settings -> External storage
-  - If you want to allow users to mount Gfarm, enable `Allow users to mount external storage`.
+  - If you want to allow users to mount Gfarm, enable `Allow users to mount external storage` and select `Gfarm`.
   - To mount a Gfarm directory:
     - select `Add storage` (External storage): Gfarm
     - select Authentication type
     - specify Configuration parameters
-      - Gfarm directory must be an absolute path (e.g. `/home/user1`)
+      - Gfarm directory must be an absolute path without `,` or `\` (e.g. `/home/user1`)
     - select `Available for` to allow users or groups. (Administration settings only)
     - press the right button to check and save configurations.
 
@@ -145,8 +147,8 @@ docker-compose.override.yml for your environment.
 
 When deleting files, Nextcloud moves them to a trash bin in the local storage.
 It may take time or cause storage shortage issues if the file size is large.
-You can disable this feature by disable 'Deleted files' app or the following
-commands;
+You can disable this feature by disabling the 'Deleted files' app or by the following
+commands:
 ```
 $ make shell
 $ html/occ app:disable files_trashbin
@@ -194,7 +196,7 @@ Default is specified by `docker-compose.yml`.
 - GFARM_ALLOW_INSECURE_CONN: allow "Insecure connection" (only the authentication is protected; data is sent in plaintext) (0: deny (default), 1: allow; required for Gfarm 2.7 servers without TLS)
 - GSI_CERTIFICATES_DIR: CA files for GSI (a directory for public keys for trusted certificate authorities on the host OS)
 - TLS_CERTIFICATES_DIR: CA files for TLS (for Gfarm 2.8 or later)
-- GSI_PROXY_HOUR: expiration hours of the certificate for grid-proxy-init or myproxy-logon
+- GSI_PROXY_HOURS: expiration hours of the certificate for grid-proxy-init or myproxy-logon
 - XOAUTH2_USER_CLAIM: xoauth2_user_claim for sasl.xoauth2 authentication
 - JWT_SERVER_URLS: comma-separated list of jwt-server URLs allowed for "XOAUTH2+jwt-agent" (the first one is the default). If empty, "XOAUTH2+jwt-agent" is disabled and not shown. Users cannot specify other URLs.
 - JWT_AGENT_MAX_PER_USER: maximum number of "XOAUTH2+jwt-agent" personal storages (jwt-agent processes) per Nextcloud user (default: 5, 0: unlimited)
@@ -221,11 +223,12 @@ Default is specified by `docker-compose.yml`.
 - NEXTCLOUD_GFARM_UPLOAD_LIMIT: the upload limit (bytes) for big files (0: unlimited, default) (ex. 1073741824)
     - 0 is not recommended.
     - Please determine the limit and announce it to users.
-    - If the limit is reached, "An unknown error has occurred" occurs. (HTTP error code 413)
-- NEXTCLOUD_GFARM_DEBUG: debug mode (0: disable)
+    - If the limit is exceeded, the error "An unknown error has occurred" is displayed. (HTTP error code 413)
+- NEXTCLOUD_GFARM_DEBUG: debug mode (0: disable (default), 1: enable)
+  - Debug logs may include unmasked mountpoint names.  Do not enable it in production.
 - http_proxy: http_proxy environment variable
-- https_proxy: http_proxy environment variable
-- no_proxy: comma-separated list of host names should not go through the proxy
+- https_proxy: https_proxy environment variable
+- no_proxy: comma-separated list of host names that should not go through the proxy
 - HTTP_ACCESS_LOG: access log (1=enable)
 - TZ: TZ environment variable
 - NEXTCLOUD_UPDATE: 0 is required in case of version mismatch after restore.
@@ -246,6 +249,8 @@ Default is specified by `docker-compose.yml`.
 - OVERWRITEPROTOCOL: reverse proxy parameter for Nextcloud
 - OVERWRITEWEBROOT: reverse proxy parameter for Nextcloud
 - OVERWRITECONDADDR: reverse proxy parameter for Nextcloud
+- NETWORK1_NAME, NETWORK2_NAME: names of the Docker networks (default: nextcloud-gfarm_internal, nextcloud-gfarm_revproxy)
+  - Set different names when running two or more Nextcloud-Gfarm instances on the same host.  Otherwise the instances share the networks, and the host names `mariadb` and `redis` may resolve to the containers of another instance.
 
 ## Stop and Start services (all containers)
 
@@ -280,7 +285,7 @@ make reborn-withlog
 make files-scan
 ```
 
-NOTE: This is ran automatically by NEXTCLOUD_FILES_SCAN_TIME.
+NOTE: This is run automatically when NEXTCLOUD_FILES_SCAN_TIME is set (disabled by default).
 
 ## Update Gfarm credential
 
@@ -300,7 +305,7 @@ To copy GSI user proxy certificate into container:
 ```bash
 ### (after executing grid-proxy-init or myproxy-logon on host OS)
 cp /tmp/x509up_u${UID} GFARM_CONF_USER_DIR/user_proxy_cert
-make copy-globus_user_proxy
+make copy-gsi_user_proxy
 make occ-maintenancemode-off
 ```
 
@@ -429,7 +434,7 @@ upgrading.
   - The jwt-server URL is chosen by the administrator.  Set
     `JWT_SERVER_URLS` in `config.env`.  If it is empty (default),
     "XOAUTH2+jwt-agent" is disabled and is not shown, and existing
-    storages using it cannot be mounted nor edited.
+    storages using it can be neither mounted nor edited.
   - The URL specified in each storage must be one of `JWT_SERVER_URLS`
     (or empty for the first one).
   - The number of "XOAUTH2+jwt-agent" personal storages per user is
@@ -450,6 +455,8 @@ upgrading.
     Gfarm storages are mounted again under the new names after the
     upgrade.  The file cache and the shares are not affected.
 - gfarm2fs runs multithreaded (`-s` is not specified).
+- Mounting a Gfarm storage times out after `GFARM_MOUNT_TIMEOUT` seconds
+  (default: 60).  Set it shorter than the timeout of the reverse proxy.
 
 ## Upgrade to a newer Nextcloud
 
@@ -477,7 +484,12 @@ nextcloud-gfarm_nextcloud_1 exited with code 1
 
 NOTE: If the upgrade fails:
 
-Restore NEXTCLOUD_VERSION to the original version and see `Restore` section.
+Restore NEXTCLOUD_VERSION to the original version and see the `Backup and Restore` section.
+
+NOTE: During the upgrade, the log may show that the app "External Storage: Gfarm"
+was disabled because it is incompatible.  This is because the app is
+updated after the upgrade of Nextcloud; the app is enabled again
+automatically.
 
 ## Warnings displayed on /settings/admin/overview
 
@@ -513,7 +525,7 @@ NOTE: Nextcloud may not have official instructions on how to change the password
 - run `make resetpassword-admin`
 - input a new password.
   - `./secrets/nextcloud_admin_password` will be updated.
-  - The Password in DB will also be updated.
+  - The password in the DB will also be updated.
 - run `make reborn` to reflect the password file in container.
 - run `make backup` to change the password for backup data.
   - only available in case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1
@@ -576,7 +588,7 @@ OIDC_LOGIN_DEFAULT_QUOTA=1000000000
   - and run `mkdir /work/nextcloud-gfarm-home/` (change to your ownership)
   - and run `make init-dev`
   - and run `./copy_home_files.sh` to copy files into containers
-- or create `template-orverride.env` for your environment, and run `make init`
+- or create `template-override.env` for your environment, and run `make init`
 - To use apt-cacher-ng, add "jwt-server,www.nextcloud.com,www.startpage.com,www.eff.org,www.edri.org" to no_proxy
 
 - How to change Nextcloud-Gfarm version
@@ -590,10 +602,10 @@ OIDC_LOGIN_DEFAULT_QUOTA=1000000000
   - update `nextcloud/app-gfarm/html/custom_apps/files_external_gfarm/appinfo/info.xml`:`max-version`
   - operate `Upgrade to a newer Nextcloud` section
   - test Nextcloud-Gfarm
-    - check `Administoration settings` -> `Overview`
+    - check `Administration settings` -> `Overview`
     - check `External storage` -> `Add external storage` -> `Gfarm`
       - add new Gfarm folder
-      - change the existing Gfarm folder (chgange Gfarm directory)
+      - change the existing Gfarm folder (change Gfarm directory)
       - check if the old directory was automatically unmounted (use `df` command)
     - check logs (`Logging`)
   - and, set up a new environment and verify operations
