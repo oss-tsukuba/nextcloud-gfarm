@@ -76,7 +76,9 @@ case 'guard':
 	// Reset the cache of assertMounted() (5 seconds) instead of waiting,
 	// so that other requests have no time to mount the storage again.
 	$cache = new ReflectionProperty($s, 'mounted_checked_at');
-	$cache->setAccessible(true);
+	if (PHP_VERSION_ID < 80100) {  // no effect since 8.1, deprecated in 8.5
+		$cache->setAccessible(true);
+	}
 	foreach (['file_exists', 'is_dir', 'opendir', 'stat'] as $m) {
 		$cache->setValue($s, 0);
 		try {
@@ -100,7 +102,9 @@ case 'cleanup':
 	// run the background job MountpointsCleanup now
 	$job = \OC::$server->get(\OCA\Files_external_gfarm\Cron\MountpointsCleanup::class);
 	$m = new ReflectionMethod($job, 'run');
-	$m->setAccessible(true);
+	if (PHP_VERSION_ID < 80100) {
+		$m->setAccessible(true);
+	}
 	$m->invoke($job, null);
 	echo "done\n";
 	break;
