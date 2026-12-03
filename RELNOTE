@@ -16,7 +16,7 @@ Security fix
   GFARM_ALLOW_INSECURE_CONN=1
 
 Updated feature
-* update default version to Gfarm 2.8.11 and gfarm2fs 3.0.0 (FUSE 3)
+* update default version to Gfarm 2.8.12 and gfarm2fs 3.0.0 (FUSE 3)
 * gfarm2fs runs multithreaded
 
 Bug fix
