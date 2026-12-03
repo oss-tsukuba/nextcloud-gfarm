@@ -10,6 +10,7 @@ use OCP\IConfig;
 use OCA\Files_External\Lib\StorageConfig;
 
 use OCA\Files_external_gfarm\Auth\AuthMechanismGfarm;
+use OCA\Files_external_gfarm\Auth\XOAuth2JWTAgent;
 
 class Gfarm extends \OC\Files\Storage\Local {
 	//const APP_NAME = 'files_external_gfarm';
@@ -1022,44 +1023,66 @@ EOF;
 		return $this->gf->gfarm_check_auth($output);
 	}
 
-	// The jwt-server URL must be chosen by the administrator, not by users
-	// (users could otherwise make the server connect to arbitrary hosts: SSRF).
-	// JWT_SERVER_URLS: comma-separated list of allowed jwt-server URLs
-	// (e.g. "https://jwt.example.org"). The first one is the default.
-	// If it is empty, XOAUTH2+jwt-agent is rejected before jwt-agent runs.
-	public static function allowed_jwt_server_urls() {
-		$conf = getenv('JWT_SERVER_URLS');
-		$list = array();
-		if ($conf === false) {
-			return $list;
-		}
-		foreach (explode(',', $conf) as $u) {
-			$u = rtrim(trim($u), '/');
-			if ($u !== '') {
-				$list[] = $u;
-			}
-		}
-		return $list;
-	}
-
+	// SEE ALSO: Auth\XOAuth2JWTAgent::resolve_jwt_server_url()
 	private function allowed_jwt_server_url($url) {
-		$list = self::allowed_jwt_server_urls();
-		if (count($list) === 0) {
+		if (count(XOAuth2JWTAgent::allowed_jwt_server_urls()) === 0) {
 			throw $this->gf->auth_exception(
 				'XOAUTH2+jwt-agent is disabled: jwt-server URL is not configured by the administrator (JWT_SERVER_URLS)');
 		}
-		if ($url === null || trim($url) === '') {
-			return $list[0];
-		}
-		$normalized = rtrim(trim($url), '/');
-		if (! in_array($normalized, $list, true)) {
+		$resolved = XOAuth2JWTAgent::resolve_jwt_server_url($url);
+		if ($resolved === null) {
 			throw $this->gf->auth_exception('jwt-server URL is not allowed by the administrator');
 		}
-		return $normalized;
+		return $resolved;
+	}
+
+	// Limit the number of jwt-agent processes per Nextcloud user
+	// (personal storages only; JWT_AGENT_MAX_PER_USER, 0: unlimited).
+	// The owner is recorded in <mountpoint>.jwt/owner, which is removed
+	// with the other files of the mountpoint when it is unmounted or
+	// cleaned up (MountpointsCleanup).
+	public const OWNER_FILE = "owner";
+	public const JWT_AGENT_MAX_PER_USER_DEFAULT = 5;
+
+	private function check_jwt_agent_limit() {
+		$owner = $this->gf->storage_owner;
+		if ($owner === null || $owner === ''
+			|| $owner === AuthMechanismGfarm::ADMIN_NAME) {
+			return;
+		}
+		$max = getenv('JWT_AGENT_MAX_PER_USER');
+		if ($max === false || trim($max) === '') {
+			$max = self::JWT_AGENT_MAX_PER_USER_DEFAULT;
+		} else {
+			$max = (int)$max;
+		}
+		$my_dir = dirname($this->jwt_user_path());
+		if ($max > 0) {
+			$count = 0;
+			$dirs = glob(Gfarm::GFARM_MOUNTPOINT_POOL . '*.jwt', GLOB_ONLYDIR);
+			foreach (($dirs ?: array()) as $dir) {
+				if ($dir === $my_dir) {
+					continue;
+				}
+				$f = $dir . '/' . self::OWNER_FILE;
+				if (is_file($f) && trim((string)@file_get_contents($f)) === $owner) {
+					$count++;
+				}
+			}
+			if ($count >= $max) {
+				throw $this->gf->auth_exception(
+					'too many XOAUTH2+jwt-agent storages for this user (JWT_AGENT_MAX_PER_USER=' . $max . ')');
+			}
+		}
+		if (! is_dir($my_dir)) {
+			@mkdir($my_dir, 0700);
+		}
+		@file_put_contents($my_dir . '/' . self::OWNER_FILE, $owner);
 	}
 
 	public function logon(&$output) {
 		$url = $this->allowed_jwt_server_url($this->gf->url);
+		$this->check_jwt_agent_limit();
 		$user = $this->gf->user;
 		$passphrase = $this->gf->password;
 		$command = self::JWT_AGENT

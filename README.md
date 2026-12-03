@@ -196,7 +196,8 @@ Default is specified by `docker-compose.yml`.
 - TLS_CERTIFICATES_DIR: CA files for TLS (for Gfarm 2.8 or later)
 - GSI_PROXY_HOUR: expiration hours of the certificate for grid-proxy-init or myproxy-logon
 - XOAUTH2_USER_CLAIM: xoauth2_user_claim for sasl.xoauth2 authentication
-- JWT_SERVER_URLS: comma-separated list of jwt-server URLs allowed for "XOAUTH2+jwt-agent" (the first one is the default). If empty, "XOAUTH2+jwt-agent" is disabled. Users cannot specify other URLs.
+- JWT_SERVER_URLS: comma-separated list of jwt-server URLs allowed for "XOAUTH2+jwt-agent" (the first one is the default). If empty, "XOAUTH2+jwt-agent" is disabled and not shown. Users cannot specify other URLs.
+- JWT_AGENT_MAX_PER_USER: maximum number of "XOAUTH2+jwt-agent" personal storages (jwt-agent processes) per Nextcloud user (default: 5, 0: unlimited)
 
 ### Gfarm parameters only when NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1
 
