@@ -11,6 +11,7 @@ use OCA\Files_External\Lib\StorageConfig;
 
 use OCA\Files_external_gfarm\Auth\AuthMechanismGfarm;
 use OCA\Files_external_gfarm\Auth\XOAuth2JWTAgent;
+use OCA\Files_external_gfarm\Backend\Gfarm as BackendGfarm;
 
 class Gfarm extends \OC\Files\Storage\Local {
 	//const APP_NAME = 'files_external_gfarm';
@@ -126,12 +127,8 @@ class Gfarm extends \OC\Files\Storage\Local {
 		if (! self::is_valid_param($arguments['gfarm_dir'])) {
 			throw $this->invalid_arg_exception('no Gfarm directory');
 		}
-		// The storage ID is a hash of the concatenation of the user name
-		// and gfarm_dir without separators (see id_init()).  An absolute
-		// path makes the boundary unambiguous, so that the IDs of
-		// different users do not collide (e.g. "user10" + "/d" and
-		// "user1" + "0/d").
-		if (substr($arguments['gfarm_dir'], 0, 1) !== '/') {
+		// SEC-2 (SEE ALSO: Backend\Gfarm::is_valid_gfarm_dir())
+		if (! BackendGfarm::is_valid_gfarm_dir($arguments['gfarm_dir'])) {
 			throw $this->invalid_arg_exception('Gfarm directory must be an absolute path');
 		}
 		if (! self::is_valid_param($arguments['password'])) {
@@ -162,14 +159,13 @@ class Gfarm extends \OC\Files\Storage\Local {
 		// parameters ---------------------------------------
 		$this->secureconn = true; // default
 		if (isset($arguments['insecureconn'])) {
-			$insecureconn = $arguments['insecureconn'];
-			if ($insecureconn === 1 || $insecureconn === true) {
+			if (BackendGfarm::is_insecureconn($arguments['insecureconn'])) {
 				$this->secureconn = false;
 			}
 		}
 		// Plaintext connections (sharedsecret, gsi_auth, sasl_auth) can be
 		// allowed only by the administrator.
-		if (! $this->secureconn && getenv('GFARM_ALLOW_INSECURE_CONN') !== '1') {
+		if (! $this->secureconn && ! BackendGfarm::insecureconn_allowed()) {
 			throw $this->invalid_arg_exception('insecure connection is not allowed by the administrator (GFARM_ALLOW_INSECURE_CONN)');
 		}
 		$this->gfarm_dir = $arguments['gfarm_dir'];
