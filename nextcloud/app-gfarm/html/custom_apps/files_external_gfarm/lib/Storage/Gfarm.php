@@ -1077,7 +1077,9 @@ EOF;
 		if (! is_dir($my_dir)) {
 			@mkdir($my_dir, 0700);
 		}
-		@file_put_contents($my_dir . '/' . self::OWNER_FILE, $owner);
+		$owner_file = $my_dir . '/' . self::OWNER_FILE;
+		@file_put_contents($owner_file, $owner);
+		@chmod($owner_file, 0600);
 	}
 
 	public function logon(&$output) {
