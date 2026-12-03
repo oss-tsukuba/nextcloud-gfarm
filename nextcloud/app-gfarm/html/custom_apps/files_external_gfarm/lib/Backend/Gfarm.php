@@ -45,7 +45,7 @@ class BackendGfarm extends Backend {
 	// different users do not collide (e.g. "user10" + "/d" and
 	// "user1" + "0/d").
 	// gfarm_dir is passed to gfarm2fs as "-o subdir=<gfarm_dir>", and FUSE
-	// splits option strings at ',' (and handles '\\' as an escape), so
+	// splits option strings at ',' (and handles backslash as an escape), so
 	// these characters (and control characters) are not allowed;
 	// otherwise other FUSE options could be injected.
 	public static function is_valid_gfarm_dir($gfarm_dir): bool {

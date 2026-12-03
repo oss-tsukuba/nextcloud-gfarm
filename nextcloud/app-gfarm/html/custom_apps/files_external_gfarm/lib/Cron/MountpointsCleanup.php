@@ -131,13 +131,6 @@ class MountpointsCleanup extends TimedJob {
 		return true;
 	}
 
-	// Remove leftover credential files (shared key, proxy certificate, JWT)
-	// and directories of mountpoints that are no longer configured, also
-	// when they are not mounted any more (e.g. unmounted by a container
-	// restart before the configuration was deleted).
-	// Safety: entries of configured or mounted mountpoints, entries newer
-	// than 10 minutes and entries on another filesystem are never touched.
-	// No recursion (one level only).
 	private function jwt_agent_stop($mountpoint) {
 		try {
 			class_exists(Storage\Gfarm::class);  // defines GfarmAuthXOAuth2JWTAgent
@@ -147,6 +140,13 @@ class MountpointsCleanup extends TimedJob {
 		}
 	}
 
+	// Remove leftover credential files (shared key, proxy certificate, JWT)
+	// and directories of mountpoints that are no longer configured, also
+	// when they are not mounted any more (e.g. unmounted by a container
+	// restart before the configuration was deleted).
+	// Safety: entries of configured or mounted mountpoints, entries newer
+	// than 10 minutes and entries on another filesystem are never touched.
+	// No recursion (one level only).
 	private function cleanup_unconfigured_files($pool, $mountpoint_list, $mounted_list) {
 		if (! $pool) {
 			return;
