@@ -67,6 +67,7 @@ class MountpointsCleanup extends TimedJob {
 		$configs = $service->getStorageForAllUsers();
 
 		$mountpoint_list = array();
+		$init_failed = false;
 
 		foreach ($configs as $config) {
 			// OCA\Files_External\Lib\Backend\Backend
@@ -87,6 +88,8 @@ class MountpointsCleanup extends TimedJob {
 			} catch (Throwable $e) {
 				// Exception and Error (TypeError etc.)
 				$this->debug($e->__toString());
+				// The mountpoint of this entry is unknown.
+				$init_failed = true;
 				// next entry
 				continue;
 			}
@@ -106,7 +109,7 @@ class MountpointsCleanup extends TimedJob {
 		// umount
 		$pool = realpath(Storage\Gfarm::GFARM_MOUNTPOINT_POOL);
 		$mounted_list = $this->get_mounted();
-		foreach ($mounted_list as $mounted) {
+		foreach (($mounted_list ?? array()) as $mounted) {
 			$this->debug("mountpoint from mount command: " . $mounted);
 			if ($this->is_subdir($pool, $mounted)
 				&& ! in_array($mounted, $mountpoint_list, true)) {
@@ -119,7 +122,15 @@ class MountpointsCleanup extends TimedJob {
 				}
 			}
 		}
-		$this->cleanup_unconfigured_files($pool, $mountpoint_list, $mounted_list);
+		// Remove leftover files only when all mountpoints are known
+		// and the list of mounted mountpoints is available.
+		if ($init_failed) {
+			$this->debug("skip cleanup of leftover files: some entries could not be initialized");
+		} elseif ($mounted_list === null) {
+			$this->debug("skip cleanup of leftover files: cannot get mounted list");
+		} else {
+			$this->cleanup_unconfigured_files($pool, $mountpoint_list, $mounted_list);
+		}
 		return true;
 	}
 
