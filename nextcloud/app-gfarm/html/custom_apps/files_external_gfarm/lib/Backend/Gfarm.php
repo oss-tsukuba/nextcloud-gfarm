@@ -21,8 +21,9 @@ class BackendGfarm extends Backend {
 			->setStorageClass($storage_class)
 			->setText($this->text)
 			->addParameters([
-				new DefinitionParameter('gfarm_dir',
-										$l->t('Gfarm directory')),
+				(new DefinitionParameter('gfarm_dir',
+										$l->t('Gfarm directory')))
+				->setTooltip($l->t('absolute path in Gfarm (e.g. /home/user1)')),
 
 				(new DefinitionParameter('insecureconn', $l->t('Insecure connection')))
 				->setType(DefinitionParameter::VALUE_BOOLEAN)

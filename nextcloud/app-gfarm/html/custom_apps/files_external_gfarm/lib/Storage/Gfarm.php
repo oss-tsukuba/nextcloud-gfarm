@@ -126,6 +126,14 @@ class Gfarm extends \OC\Files\Storage\Local {
 		if (! self::is_valid_param($arguments['gfarm_dir'])) {
 			throw $this->invalid_arg_exception('no Gfarm directory');
 		}
+		// The storage ID is a hash of the concatenation of the user name
+		// and gfarm_dir without separators (see id_init()).  An absolute
+		// path makes the boundary unambiguous, so that the IDs of
+		// different users do not collide (e.g. "user10" + "/d" and
+		// "user1" + "0/d").
+		if (substr($arguments['gfarm_dir'], 0, 1) !== '/') {
+			throw $this->invalid_arg_exception('Gfarm directory must be an absolute path');
+		}
 		if (! self::is_valid_param($arguments['password'])) {
 			throw $this->invalid_arg_exception('no password');
 		}

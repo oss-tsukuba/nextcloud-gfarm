@@ -126,6 +126,7 @@ Optional requirements in case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1:
     - select `Add storage` (External storage): Gfarm
     - select Authentication type
     - specify Configuration parameters
+      - Gfarm directory must be an absolute path (e.g. `/home/user1`)
     - select `Available for` to allow users or groups. (Administration settings only)
     - press the right button to check and save configurations.
 
