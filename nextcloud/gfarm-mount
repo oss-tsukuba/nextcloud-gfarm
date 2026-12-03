@@ -173,12 +173,15 @@ lock_expired()
     return 1
 }
 
+lock_waited=0
 lock_and_wait()
 {
     max_wait=120
     # Bash's SECONDS variable tracks elapsed seconds since the shell started.
     wait_start=$SECONDS
     while ! mkdir "$lockfile" > /dev/null 2>&1; do
+        # another process holds the lock (mounting now)
+        lock_waited=1
         if lock_expired; then
             LOG_WARN "stale lock may be left behind: lockfile=${lockfile}; continuing without lock"
             # Treat a sufficiently old lock directory as a leftover lock and stop waiting.
@@ -222,6 +225,14 @@ check_mount()
 trap unlock EXIT
 
 lock_and_wait
+
+# If another process has just mounted it while this process was waiting
+# for the lock, do not remount: unmounting it here would make the
+# storage unavailable for the requests using the new mount.
+if [ $remount -eq 1 ] && [ $lock_waited -eq 1 ] && check_mount_quick; then
+    LOG_DEBUG "mounted by another process while waiting for the lock"
+    exit 0
+fi
 
 if [ $remount -eq 1 ]; then
     if umount_gfarm2fs "${mountpoint}" 2> /dev/null; then
