@@ -118,7 +118,7 @@ check_auth()
 
 check_mount_quick()
 {
-    # ex. www-data    1576       1  0 14:54 ?        00:00:00 gfarm2fs -s -o loglevel=info,nonempty,modules=subdir,entry_timeout=60,negative_timeout=5,attr_timeout=60,gfs_stat_timeout=60,auto_cache,big_writes -o subdir=/abcdefghijklmn /tmp/gf/A_user1_abcdefghijklmn_V2ZCNfLhrHgUSKNDnFjRirqOlLo
+    # ex. www-data    1576       1  0 14:54 ?        00:00:00 gfarm2fs -o loglevel=info,nonempty,modules=subdir,entry_timeout=60,negative_timeout=5,attr_timeout=60,gfs_stat_timeout=60,auto_cache,big_writes -o subdir=/abcdefghijklmn /tmp/gf/A_user1_abcdefghijklmn_V2ZCNfLhrHgUSKNDnFjRirqOlLo
     if ps -u $MYNAME -f -ww | grep -q " [g]farm2fs .* ${mountpoint}\$"; then
         # Check the actual mount as well as the process.  A leftover
         # gfarm2fs process without a mount must not be regarded as mounted,
