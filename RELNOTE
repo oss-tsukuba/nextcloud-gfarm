@@ -3,6 +3,11 @@ Release note for Nextcloud-Gfarm 2.3.1
 
 [unreleased]
 
+Security fix
+* the username of a Gfarm storage must not contain whitespace or
+  control characters
+* README.md: do not enable localstorage.allowsymlinks
+
 Bug fix
 * when several requests found the same stale lock of gfarm-mount at
   the same time, they mounted the storage concurrently, and the storage

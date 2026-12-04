@@ -164,7 +164,7 @@ if [ "$AUTH" = gfarm_xoauth2_jwtagent ]; then
 fi
 
 ########################################################################
-section "save-time validation (SEC-1, SEC-2, SEC-5)"
+section "save-time validation (SEC-1, SEC-2, SEC-5, username)"
 
 BASE='"user":"dummy","password":"dummy"'
 declare -A CASES=(
@@ -172,6 +172,8 @@ declare -A CASES=(
 	["SEC-2 relative Gfarm directory"]='"gfarm_dir":"x","insecureconn":false,'"$BASE"
 	["SEC-2 comma in Gfarm directory"]='"gfarm_dir":"/x,allow_other","insecureconn":false,'"$BASE"
 	["SEC-5 insecure connection"]='"gfarm_dir":"/x","insecureconn":true,'"$BASE"
+	["username with whitespace"]='"gfarm_dir":"/x","insecureconn":false,"user":"a b","password":"dummy"'
+	["username with a newline"]='"gfarm_dir":"/x","insecureconn":false,"user":"alice\nbob www-data","password":"dummy"'
 )
 for name in "${!CASES[@]}"; do
 	code=$(api POST /userstorages "{\"mountPoint\":\"/regression-test\",\"backend\":\"gfarm\",\"authMechanism\":\"gfarm_xoauth2_jwtagent\",\"backendOptions\":{${CASES[$name]}}}")

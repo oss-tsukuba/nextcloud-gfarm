@@ -38,6 +38,23 @@ class AuthMechanismGfarm extends AuthMechanism {
 		return null;
 	}
 
+	// The user name is written to files (e.g. the local_user_map of the
+	// shared key method) and passed to commands, so whitespace (including
+	// newlines) and control characters are not allowed.
+	public static function is_valid_user($user): bool {
+		return is_string($user) && $user !== ''
+			&& preg_match('/[\s\x00-\x1f\x7f]/', $user) !== 1;
+	}
+
+	// Validation when the storage is saved (StoragesController::validate()).
+	// The same check is done when the storage is used (Storage\Gfarm).
+	public function validateStorage(StorageConfig $storage): bool {
+		if (! parent::validateStorage($storage)) {
+			return false;
+		}
+		return self::is_valid_user($storage->getBackendOption('user'));
+	}
+
 	protected function finish() {
 		// Do nothing
 	}
