@@ -95,8 +95,15 @@ RUN echo ${NEXTCLOUD_VERSION} \
   && cd ${WORKDIR} \
   && if [ -n "${JWT_AGENT_SRC_GIT_URL}" ]; then \
        arch=`dpkg --print-architecture` \
-       && GO_TAR=go1.20.2.linux-${arch}.tar.gz \
+       && GO_VERSION=1.27.4 \
+       && case ${arch} in \
+            amd64) GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840 ;; \
+            arm64) GO_SHA256=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92 ;; \
+            *) echo "unsupported architecture for Go: ${arch}"; exit 1 ;; \
+          esac \
+       && GO_TAR=go${GO_VERSION}.linux-${arch}.tar.gz \
        && curl -fsLJO https://go.dev/dl/${GO_TAR} \
+       && echo "${GO_SHA256}  ${GO_TAR}" | sha256sum -c - \
        && tar -C /usr/local -xzf ${GO_TAR} \
        && ln -s /usr/local/go/bin/go /usr/local/bin \
        && DIRNAME=jwt-agent \
