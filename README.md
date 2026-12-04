@@ -27,6 +27,9 @@ For other details, please refer to
 - Once a Gfarm file has been accessed, the filename is stored in Nextcloud's database.
   - The file contents are not stored in the Nextcloud's database.
 - Users who are allowed to mount external storages (`Allow users to mount external storage`) can mount Gfarm directories with their own credentials.
+- Do not enable `localstorage.allowsymlinks` in the Nextcloud configuration.
+  - Gfarm storages are mounted in the container, and users can create symbolic links in Gfarm (e.g. with `gfln`).  With this option, such a link can make files outside the storage readable through Nextcloud, such as the Nextcloud configuration file (database password and secret) and the files of other users' Gfarm storages.
+  - It is disabled by default.
   - The Gfarm servers are specified by the administrator (gfarm2.conf), and the jwt-server URLs are limited to JWT_SERVER_URLS.
 - For additional Nextcloud information, please refer to the official Nextcloud pages.
 
