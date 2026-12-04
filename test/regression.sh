@@ -213,6 +213,15 @@ if [ -n "$JWT_URLS" ] && [ "$JWT_MAX" -gt 0 ]; then
 		grep -q "too many XOAUTH2+jwt-agent storages" <<< "$msg"
 	check "owner of the new storage is $NC_USER (controller fix)" \
 		test "$(json "$WORK/api.out" "j['backendOptions'].get('storage_owner')")" = "$NC_USER"
+	# Delete the test storage before removing the dummy owner files.
+	# Otherwise other requests mount it and jwt-agent logs on to the
+	# jwt-server with the dummy credentials.
+	if [ -n "$id" ]; then
+		occ files_external:delete -y "$id" > /dev/null 2>&1
+		rest=()
+		for x in "${CREATED_STORAGES[@]}"; do [ "$x" = "$id" ] || rest+=("$x"); done
+		CREATED_STORAGES=("${rest[@]}")
+	fi
 	for p in "${DUMMY_PATHS[@]}"; do c_root "rm -rf '$p'"; done
 	DUMMY_PATHS=()
 else
@@ -371,6 +380,8 @@ fi
 section "logs"
 
 HASH=${MP##*_}
+n=$(c_root "tail -n +$((SYSLOG_START + 1)) /var/log/syslog | grep -c 'dummy: jwt-agent' || true")
+check "no logon to the jwt-server with the dummy credentials of the tests ($n)" test "$n" -eq 0
 n=$(c_root "tail -n +$((SYSLOG_START + 1)) /var/log/syslog | grep ' php: ' | grep -c -- '$HASH' || true")
 check "syslog of the app has no unmasked mountpoint hash ($n)" test "$n" -eq 0
 n=$(docker logs --since "$START_TS" "$NC_CONTAINER" 2>&1 | grep -E '^(WARN|ERR|INFO): ' | grep -c -- "$HASH" || true)
