@@ -9,7 +9,7 @@ services:
       context: ./nextcloud
       args:
         # use GFARM_SRC_GIT_URL if GFARM_SRC_URL is empty
-        - GFARM_SRC_URL=${GFARM_SRC_URL-https://github.com/oss-tsukuba/gfarm/archive/refs/tags/2.8.12.tar.gz}
+        - GFARM_SRC_URL=${GFARM_SRC_URL-https://github.com/oss-tsukuba/gfarm/archive/refs/tags/2.8.13.tar.gz}
         - GFARM_SRC_GIT_URL=${GFARM_SRC_GIT_URL:-https://github.com/oss-tsukuba/gfarm.git}
         - GFARM_SRC_GIT_BRANCH=${GFARM_SRC_GIT_BRANCH:-2.8}
 
@@ -23,9 +23,9 @@ services:
         - JWT_LOGON_SRC_GIT_URL=https://github.com/oss-tsukuba/jwt-logon.git
         - JWT_LOGON_SRC_GIT_BRANCH=1.2.0
         - SCITOKENS_CPP_SRC_GIT_URL=https://github.com/scitokens/scitokens-cpp.git
-        - SCITOKENS_CPP_SRC_GIT_BRANCH=master
+        - SCITOKENS_CPP_SRC_GIT_BRANCH=v1.4.1
         - SASL_XOAUTH2_SRC_GIT_URL=https://github.com/oss-tsukuba/cyrus-sasl-xoauth2-idp.git
-        - SASL_XOAUTH2_SRC_GIT_BRANCH=feature/keycloak
+        - SASL_XOAUTH2_SRC_GIT_BRANCH=1.2.0
         ### mandatory
         - NEXTCLOUD_VERSION=${NEXTCLOUD_VERSION:?NEXTCLOUD_VERSION}
         ### optional
