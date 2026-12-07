@@ -254,6 +254,18 @@ Default is specified by `docker-compose.yml`.
 - OVERWRITECONDADDR: reverse proxy parameter for Nextcloud
 - NETWORK1_NAME, NETWORK2_NAME: names of the Docker networks (default: nextcloud-gfarm_internal, nextcloud-gfarm_revproxy)
   - Set different names when running two or more Nextcloud-Gfarm instances on the same host.  Otherwise the instances share the networks, and the host names `mariadb` and `redis` may resolve to the containers of another instance.
+- NETWORK1_SUBNET, NETWORK2_SUBNET: subnets of the Docker networks (default: 10.123.101.0/24, 10.123.102.0/24)
+  - Set different subnets when running two or more Nextcloud-Gfarm instances on the same host, or when they overlap with another Docker network.  Otherwise the networks cannot be created ("Pool overlaps with other one on this address space").
+
+### Running two or more instances on the same host
+
+Each instance needs its own copy of this directory (`config.env`, `secrets` and `docker-compose.override.yml`), and the following settings must be different from those of the other instances:
+
+- the Docker Compose project name, which is the prefix of the container and volume names: run `make` with `COMPOSE_PROJECT_NAME=<name>` (default: nextcloud-gfarm)
+- the image name of the nextcloud service (`nextcloud-gfarm:local` in `docker-compose.yml`): set `image:` of the nextcloud service in `docker-compose.override.yml`.  Otherwise `make build` (and `make reborn`) of an instance replaces the image of the other instances.
+- SERVER_NAME: the reverse proxy (nginx-proxy) of each instance watches all the containers on the host and selects a container by its `VIRTUAL_HOST` (SERVER_NAME).  With the same SERVER_NAME, a request may be sent to the container of another instance, which is not reachable.
+- HTTP_PORT, HTTPS_PORT
+- NETWORK1_NAME, NETWORK2_NAME, NETWORK1_SUBNET, NETWORK2_SUBNET
 
 ## Stop and Start services (all containers)
 
