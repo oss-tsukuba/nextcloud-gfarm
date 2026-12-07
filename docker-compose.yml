@@ -23,7 +23,7 @@ services:
         - JWT_LOGON_SRC_GIT_URL=https://github.com/oss-tsukuba/jwt-logon.git
         - JWT_LOGON_SRC_GIT_BRANCH=1.2.0
         - SCITOKENS_CPP_SRC_GIT_URL=https://github.com/scitokens/scitokens-cpp.git
-        - SCITOKENS_CPP_SRC_GIT_BRANCH=master
+        - SCITOKENS_CPP_SRC_GIT_BRANCH=v1.4.1
         - SASL_XOAUTH2_SRC_GIT_URL=https://github.com/oss-tsukuba/cyrus-sasl-xoauth2-idp.git
         - SASL_XOAUTH2_SRC_GIT_BRANCH=1.2.0
         ### mandatory
