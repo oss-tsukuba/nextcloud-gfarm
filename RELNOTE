@@ -27,6 +27,8 @@ Updated feature
   jwt-agent is built with Go 1.27.4, and the download is verified
 * cyrus-sasl-xoauth2-idp 1.2.0 and scitokens-cpp v1.4.1 (pinned to
   the release tags)
+* README.md: describe NETWORK1_SUBNET and NETWORK2_SUBNET, and how to
+  run two or more instances on the same host
 
 Release note for Nextcloud-Gfarm 2.3.0
 ======================================
