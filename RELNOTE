@@ -25,6 +25,7 @@ Updated feature
   tolerate other requests during the test
 * jwt-agent 1.2.0 and jwt-logon 1.2.0 (pinned to the release tags);
   jwt-agent is built with Go 1.27.4, and the download is verified
+* cyrus-sasl-xoauth2-idp 1.2.0 (pinned to the release tag)
 
 Release note for Nextcloud-Gfarm 2.3.0
 ======================================

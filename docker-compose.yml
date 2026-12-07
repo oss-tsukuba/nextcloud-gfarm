@@ -25,7 +25,7 @@ services:
         - SCITOKENS_CPP_SRC_GIT_URL=https://github.com/scitokens/scitokens-cpp.git
         - SCITOKENS_CPP_SRC_GIT_BRANCH=master
         - SASL_XOAUTH2_SRC_GIT_URL=https://github.com/oss-tsukuba/cyrus-sasl-xoauth2-idp.git
-        - SASL_XOAUTH2_SRC_GIT_BRANCH=feature/keycloak
+        - SASL_XOAUTH2_SRC_GIT_BRANCH=1.2.0
         ### mandatory
         - NEXTCLOUD_VERSION=${NEXTCLOUD_VERSION:?NEXTCLOUD_VERSION}
         ### optional
