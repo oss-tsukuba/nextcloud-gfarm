@@ -1,7 +1,7 @@
 Release note for Nextcloud-Gfarm 2.3.1
 ======================================
 
-[unreleased]
+[2026.12.7]
 
 Security fix
 * the username of a Gfarm storage must not contain whitespace or
