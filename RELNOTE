@@ -1,3 +1,24 @@
+Release note for Nextcloud-Gfarm 2.3.2
+======================================
+
+[unreleased]
+
+Bug fix
+* jwt-agent, myproxy-logon and gfstatus -S time out after
+  GFARM_MOUNT_TIMEOUT seconds like gfarm-mount; the request (e.g.
+  login) hung until the reverse proxy timed out when a jwt-server, a
+  MyProxy server or a Gfarm server did not respond.  jwt-agent-core
+  is also stopped when jwt-agent times out
+* appinfo/info.xml: require Nextcloud 23 or later (as README.md says)
+  and PHP 8.0 or later
+
+Updated feature
+* static checks (test/lint.sh): bash -n / sh -n and shellcheck for
+  shell scripts, and php -l on PHP 8.0 to 8.5, run by GitHub Actions
+  on push and pull requests
+* fix shellcheck errors and warnings in shell scripts
+* regression test: test timeouts of gfstatus -S and jwt-agent
+
 Release note for Nextcloud-Gfarm 2.3.1
 ======================================
 
