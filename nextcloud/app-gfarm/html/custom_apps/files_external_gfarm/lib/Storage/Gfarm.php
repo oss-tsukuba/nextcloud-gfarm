@@ -378,20 +378,48 @@ class Gfarm extends \OC\Files\Storage\Local {
 		}
 	}
 
-	// Timeout of gfarm-mount in seconds (GFARM_MOUNT_TIMEOUT, 0: no
-	// timeout).  gfarm-mount may hang (e.g. gfsched or gfarm2fs when a
-	// Gfarm server does not respond), and then the request (e.g. login)
-	// hangs until the reverse proxy times out.
+	// Timeout of external commands in seconds (GFARM_MOUNT_TIMEOUT, 0:
+	// no timeout): gfarm-mount, jwt-agent, myproxy-logon and gfstatus.
+	// They may hang (e.g. gfsched or gfarm2fs when a Gfarm server does
+	// not respond, or jwt-agent when a jwt-server does not respond), and
+	// then the request (e.g. login) hangs until the reverse proxy times
+	// out.
 	public const GFARM_MOUNT_TIMEOUT_DEFAULT = 60;
 	// exit status of timeout(1): timed out, or killed by -k
 	private const TIMEOUT_EXIT_STATUS = array(124, 137);
 
-	private static function gfarm_mount_timeout(): int {
+	public static function command_timeout(): int {
 		$t = getenv('GFARM_MOUNT_TIMEOUT');
 		if ($t === false || trim($t) === '') {
 			return self::GFARM_MOUNT_TIMEOUT_DEFAULT;
 		}
 		return max(0, (int)$t);
+	}
+
+	// Run $command with timeout(1).  timeout(1) runs the command in a
+	// new process group and sends the signal to the whole group, so
+	// background processes started by the command (e.g. jwt-agent-core)
+	// are also killed when it times out.
+	public static function with_timeout($command, $timeout) {
+		if ($timeout <= 0) {
+			return $command;
+		}
+		// -k: SIGKILL if the command does not exit 10 seconds after SIGTERM
+		return 'timeout -k 10 ' . (int)$timeout . ' ' . $command;
+	}
+
+	public static function is_timeout($retval, $timeout): bool {
+		return $timeout > 0
+			&& in_array($retval, self::TIMEOUT_EXIT_STATUS, true);
+	}
+
+	// throws StorageNotAvailableException (temporary failure, not an
+	// authentication error)
+	public function timeout_exception($name, $timeout) {
+		$message = $name . ' timed out after ' . $timeout
+			. ' seconds (GFARM_MOUNT_TIMEOUT)';
+		$this->error($message);
+		return new \OCP\Files\StorageNotAvailableException($message);
 	}
 
 	private function mount_common($mode, &$output) {
@@ -400,7 +428,7 @@ class Gfarm extends \OC\Files\Storage\Local {
 
 	// returns the exit status of gfarm-mount
 	private function mount_common_status($mode, &$output): int {
-		$timeout = self::gfarm_mount_timeout();
+		$timeout = self::command_timeout();
 		$command = self::GFARM_MOUNT
 				   . " "
 				   . $mode
@@ -419,22 +447,15 @@ class Gfarm extends \OC\Files\Storage\Local {
 				   . " "
 				   . escapeshellarg($this->debug_traceid)
 				   ;
-		if ($timeout > 0) {
-			// -k: SIGKILL if gfarm-mount does not exit 10 seconds after SIGTERM
-			$command = 'timeout -k 10 ' . $timeout . ' ' . $command;
-		}
+		$command = self::with_timeout($command, $timeout);
 		$output = null;
 		$retval = null;
 		$lines = null;
 		exec($command, $lines, $retval);
 		$output = implode($lines);
 		#$this->debug("command output=" . $output);
-		if ($timeout > 0 && in_array($retval, self::TIMEOUT_EXIT_STATUS, true)) {
-			$message = 'gfarm-mount ' . $mode . ' timed out after ' . $timeout
-				. ' seconds (GFARM_MOUNT_TIMEOUT)';
-			$this->error($message);
-			// temporary failure (not an authentication error)
-			throw new \OCP\Files\StorageNotAvailableException($message);
+		if (self::is_timeout($retval, $timeout)) {
+			throw $this->timeout_exception('gfarm-mount ' . $mode, $timeout);
 		}
 		return (int)$retval;
 	}
@@ -698,8 +719,13 @@ abstract class GfarmAuth {
 
 		// initializing
 
-		$command = 'gfstatus -S 2> /dev/null';
+		$timeout = Gfarm::command_timeout();
+		$command = Gfarm::with_timeout('gfstatus -S', $timeout) . ' 2> /dev/null';
 		exec($command, $lines, $retval);
+		if (Gfarm::is_timeout($retval, $timeout)) {
+			// do not fall back to Gfarm 2.7 (and do not save the result)
+			throw $this->gf->timeout_exception('gfstatus -S', $timeout);
+		}
 		if ($retval === 0) {
 			// Gfarm version 2.8 or later
 		} else {
@@ -822,7 +848,10 @@ EOF;
 		return $conf_str;
 	}
 
-	protected function run_command_with_password($command, $password, $env, &$stdout, &$stderr) {
+	// $name: command name for the timeout message
+	protected function run_command_with_password($name, $command, $password, $env, &$stdout, &$stderr) {
+		$timeout = Gfarm::command_timeout();
+		$command = Gfarm::with_timeout($command, $timeout);
 		$this->gf->debug($command);
 		if ($stdout !== null) {  // use stdout or stderr
 			$descriptorspec = array(
@@ -844,6 +873,11 @@ EOF;
 		$cwd = '/';
 		if ($env === null) {
 			$env = array();
+		}
+		if (!isset($env['PATH'])) {
+			// timeout(1) searches the command in PATH (without PATH:
+			// /bin:/usr/bin only, and jwt-agent is in /usr/local/bin)
+			$env['PATH'] = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 		}
 		$process = proc_open($command, $descriptorspec, $pipes, $cwd, $env);
 		$retval = null;
@@ -867,6 +901,9 @@ EOF;
 			}
 			$retval = proc_close($process);
 			$this->gf->debug("retval=$retval" . ", output=" . $output);
+			if (Gfarm::is_timeout($retval, $timeout)) {
+				throw $this->gf->timeout_exception($name, $timeout);
+			}
 		}
 		if ($retval === 0) {
 			$this->gf->debug("true");
@@ -1028,7 +1065,7 @@ class GfarmAuthGsiMyProxy extends GfarmAuth {
 				   . " " . escapeshellarg($proxy);
 		$env = null;
 		$stdout = null;
-		return $this->run_command_with_password($command, $password, $env, $stdout, $output);
+		return $this->run_command_with_password('myproxy-logon', $command, $password, $env, $stdout, $output);
 	}
 }
 
@@ -1131,13 +1168,20 @@ EOF;
 		$command = self::JWT_AGENT
 				   . " -s " . escapeshellarg($url)
 				   . " -l " . escapeshellarg($user);
+		$timeout = Gfarm::command_timeout();
+		if ($timeout > 0) {
+			// jwt-agent leaves jwt-agent-core running when its own
+			// timeout (-t) expires.  Make it longer than timeout(1),
+			// which kills jwt-agent-core too.
+			$command .= " -t " . ($timeout + 30);
+		}
 		$env = array('JWT_USER_PATH' => $this->jwt_user_path());
 
 		$output = "";
 		// cannot get the stderr of jwt-agent (freeze if trying to get output)
 		$stdout = null;
 		$stderr = null;
-		return $this->run_command_with_password($command, $passphrase, $env, $stdout, $stderr);
+		return $this->run_command_with_password('jwt-agent', $command, $passphrase, $env, $stdout, $stderr);
 	}
 
 	public function jwt_user_path() {
@@ -1150,11 +1194,14 @@ EOF;
 	public static function jwt_agent_stop($logobj, $mountpoint) {
 		$token_file = $mountpoint . self::TOKEN_FILE;
 		if (is_file($token_file)) {
-			$stop = 'JWT_USER_PATH=' . escapeshellarg($token_file) . ' ' . self::JWT_AGENT . ' --stop';
+			$timeout = Gfarm::command_timeout();
+			$stop = 'JWT_USER_PATH=' . escapeshellarg($token_file) . ' '
+				. Gfarm::with_timeout(self::JWT_AGENT . ' --stop', $timeout);
 			$output = null;
 			exec($stop, $output, $retval);
 			if ($retval !== 0) {
-				$status = 'JWT_USER_PATH=' . escapeshellarg($token_file) . ' ' . self::JWT_AGENT . ' --status';
+				$status = 'JWT_USER_PATH=' . escapeshellarg($token_file) . ' '
+					. Gfarm::with_timeout(self::JWT_AGENT . ' --status', $timeout);
 				$output = null;
 				exec($status, $output, $retval);
 				if ($retval === 0) {

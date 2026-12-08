@@ -377,6 +377,52 @@ else
 fi
 
 ########################################################################
+section "gfstatus -S timeout (INTRUSIVE)"
+
+if [ "$INTRUSIVE" = 1 ]; then
+	G=$(c_root "command -v gfstatus")
+	c_root "mkdir -p /tmp/regression-sa && mv /gf/SUPPORT_AUTH_TYPE_* /tmp/regression-sa/ 2>/dev/null; mv '$G' '$G.regression' && printf '#!/bin/sh\nexec sleep 300\n' > '$G' && chmod 755 '$G'"
+	RESTORE_CMDS+=("[ -f '$G.regression' ] && mv -f '$G.regression' '$G'; pkill -f '^sleep 300\$'; [ -z \"\$(ls /gf/SUPPORT_AUTH_TYPE_* 2>/dev/null)\" ] && mv /tmp/regression-sa/* /gf/ 2>/dev/null; rm -rf /tmp/regression-sa; true")
+	out=$(helper -e GFARM_MOUNT_TIMEOUT=5 "$NC_CONTAINER" php "$HELPER" construct "$MOUNT_ID" 2> /dev/null | tail -1)
+	echo "  $out"
+	check "storage fails with StorageNotAvailableException after GFARM_MOUNT_TIMEOUT=5" \
+		grep -q 'StorageNotAvailableException: gfstatus -S timed out after 5 seconds' <<< "$out"
+	check "detection result is not saved when gfstatus -S times out" \
+		test "$(c_root "ls /gf | grep -c SUPPORT_AUTH_TYPE_")" -eq 0
+	c_root "mv -f '$G.regression' '$G'; pkill -f '^sleep 300\$'; true"
+	out=$(helper "$NC_CONTAINER" php "$HELPER" construct "$MOUNT_ID" 2> /dev/null)
+	check "storage initializes after gfstatus responds" \
+		test "$out" = OK -a "$(c_root "ls /gf | grep -c SUPPORT_AUTH_TYPE_")" -eq 4
+else
+	skip "gfstatus -S timeout (INTRUSIVE=0)"
+fi
+
+########################################################################
+section "jwt-agent timeout (INTRUSIVE)"
+
+if [ "$INTRUSIVE" = 1 ] && [ "$AUTH" = gfarm_xoauth2_jwtagent ]; then
+	C=$(c_root "command -v jwt-agent-core")
+	# stop jwt-agent and unmount, so that the next mount logs on
+	helper "$NC_CONTAINER" php "$HELPER" umount_static 0 "$MP" > /dev/null 2>&1
+	c_root "mv '$C' '$C.regression' && printf '#!/bin/sh\nexec sleep 300\n' > '$C' && chmod 755 '$C'"
+	RESTORE_CMDS+=("[ -f '$C.regression' ] && mv -f '$C.regression' '$C'; pkill -f '^sleep 300\$'; true")
+	out=$(helper -e GFARM_MOUNT_TIMEOUT=10 "$NC_CONTAINER" php "$HELPER" mount "$MOUNT_ID" 2> /dev/null | tail -1)
+	echo "  $out"
+	check "logon fails with StorageNotAvailableException after GFARM_MOUNT_TIMEOUT=10" \
+		grep -q 'StorageNotAvailableException: jwt-agent timed out after 10 seconds' <<< "$out"
+	# timeout(1) kills the process group (jwt-agent-core started in the
+	# background by jwt-agent)
+	sleep 1
+	check "no jwt-agent-core is left after the timeout" \
+		test "$(c_root "pgrep -fc '^sleep 300\$' || true")" -eq 0
+	c_root "mv -f '$C.regression' '$C'; pkill -f '^sleep 300\$'; true"
+	read -r code entries secs <<< "$(propfind)"
+	check "next access logs on and mounts again (code=$code)" test "$code" = 207 -a "$entries" = "$ENTRIES"
+else
+	skip "jwt-agent timeout (INTRUSIVE=0 or not XOAUTH2+jwt-agent)"
+fi
+
+########################################################################
 section "logs"
 
 HASH=${MP##*_}
