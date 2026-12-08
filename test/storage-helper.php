@@ -57,8 +57,36 @@ case 'mount':
 		echo "OK";
 	} catch (\Throwable $e) {
 		echo get_class($e), ': ', $e->getMessage();
+		// log it with the stack trace as Nextcloud does (to check that
+		// the password is not logged)
+		\OCP\Server::get(\Psr\Log\LoggerInterface::class)->error(
+			'regression-test: ' . $e->getMessage(),
+			['app' => 'files_external_gfarm', 'exception' => $e]);
 	}
 	printf(" (%.1fs)\n", microtime(true) - $t0);
+	break;
+
+case 'password_in_log':
+	// number of lines of nextcloud.log (after line <arg>) containing the
+	// password of the storage (the password is not printed)
+	$password = storage_options($id, false)['password'] ?? '';
+	$start = isset($argv[3]) ? (int)$argv[3] : 0;
+	$needles = array_filter(array_unique([
+		$password, trim(json_encode($password), '"')]), 'strlen');
+	$n = 0;
+	$i = 0;
+	foreach (file('/var/log/nextcloud/nextcloud.log') ?: [] as $line) {
+		if ($i++ < $start) {
+			continue;
+		}
+		foreach ($needles as $needle) {
+			if (str_contains($line, $needle)) {
+				$n++;
+				break;
+			}
+		}
+	}
+	echo $password === '' ? "NO_PASSWORD\n" : "$n\n";
 	break;
 
 case 'guard':

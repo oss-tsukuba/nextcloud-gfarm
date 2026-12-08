@@ -61,7 +61,7 @@ for name in "${BACKUP_FILES[@]}"; do
 done
 
 for name in "${BACKUP_FILES[@]}"; do
-    cp -pr  "${WORKDIR}/${name}" "./${name}"
+    cp -pR  "${WORKDIR}/${name}" "./${name}"
 done
 
 # COMPOSE is ready.

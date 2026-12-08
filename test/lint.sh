@@ -16,7 +16,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-SHELLCHECK_IMAGE=koalaman/shellcheck:v0.10.0
+SHELLCHECK_IMAGE=koalaman/shellcheck:v0.12.0
 SHELLCHECK_SEVERITY=${SHELLCHECK_SEVERITY:-warning}
 
 # shell scripts: *.sh and files with a sh/bash shebang (no symlinks)

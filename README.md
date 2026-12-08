@@ -43,6 +43,28 @@ For other details, please refer to
 - `/bin/bash`
 - openssl command
 - curl command
+- FUSE (`/dev/fuse`) on the host OS
+  - gfarm2fs runs in the Nextcloud container.
+  - If the host OS has the AppArmor profile of fusermount3
+    (`/etc/apparmor.d/fusermount3`, e.g. Ubuntu 26.04), it denies
+    mounting gfarm2fs in the container
+    ("fusermount3: mount failed: Permission denied" in nextcloud.log).
+    In this case, add the rules for Nextcloud-Gfarm to the profile,
+    and reload it:
+
+    ```bash
+    sudo install -m 644 apparmor-fusermount3 /etc/apparmor.d/local/fusermount3
+    sudo apparmor_parser -r /etc/apparmor.d/fusermount3
+    ```
+
+    This replaces `/etc/apparmor.d/local/fusermount3`.  If it already
+    has your own rules, append the rules of `apparmor-fusermount3` to
+    it instead.
+
+    The file allows fusermount3 to mount gfarm2fs on `/gf` in the
+    container, and to use the capability `dac_override`.  The profile
+    remains enabled, and includes
+    `/etc/apparmor.d/local/fusermount3` each time it is loaded.
 
 Optional requirements:
 
@@ -637,6 +659,24 @@ OIDC_LOGIN_DEFAULT_QUOTA=1000000000
     NC_MOUNT=/<mount point> NC_CONTAINER=nextcloud-gfarm-nextcloud-1 \
     test/regression.sh
     ```
+
+- Regression test with a minimal Gfarm (`test/ci/run.sh`)
+  - GitHub Actions (`.github/workflows/regression.yml`) runs
+    `test/regression.sh` on push to master and on pull requests with a
+    minimal Gfarm file system in a container (`test/ci/gfarm-server`:
+    gfmd, gfsd and PostgreSQL, Gfarm shared key with TLS).  The tests
+    only for XOAUTH2+jwt-agent are skipped.
+  - run locally: `test/ci/run.sh` (build, start, test and remove the
+    containers; `KEEP=1` to keep them, `test/ci/run.sh down` to remove
+    them).  It uses the docker compose project `nc-ci`, port 59180 and
+    `test/ci/work`.
+  - `test/ci/run.sh` shares `secrets/` in the top directory with
+    Nextcloud-Gfarm started by `make` in the same directory.  It
+    creates `secrets/db_password` and
+    `secrets/nextcloud_admin_password` with random values if they do
+    not exist, and does not modify existing ones.  It also overwrites
+    `nextcloud/commit_hash.sh`.  The containers, the volumes, the
+    networks and the image are separated.
 
 - How to upgrade Nextcloud version
   - update `template-common.env`:`NEXTCLOUD_VERSION`

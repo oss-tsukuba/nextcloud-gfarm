@@ -1,0 +1,17 @@
+# docker compose override for GitHub Actions: cache the image layers in
+# the GitHub Actions cache (used by .github/workflows/regression.yml via
+# CI_COMPOSE_EXTRA; requires docker/setup-buildx-action and
+# crazy-max/ghaction-github-runtime).
+services:
+  nextcloud:
+    build:
+      cache_from:
+        - type=gha,scope=nextcloud
+      cache_to:
+        - type=gha,scope=nextcloud,mode=max
+  gfarm:
+    build:
+      cache_from:
+        - type=gha,scope=gfarm
+      cache_to:
+        - type=gha,scope=gfarm,mode=max

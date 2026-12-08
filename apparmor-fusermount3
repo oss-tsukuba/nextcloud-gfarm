@@ -1,0 +1,24 @@
+# Local additions to the AppArmor profile of fusermount3 on the host OS
+# (/etc/apparmor.d/fusermount3, e.g. Ubuntu 26.04) for Nextcloud-Gfarm.
+# Ubuntu 24.04 does not have the profile, and does not need this file.
+#
+# Install this file as /etc/apparmor.d/local/fusermount3 on the host OS,
+# and reload the profile:
+#
+#   sudo install -m 644 apparmor-fusermount3 /etc/apparmor.d/local/fusermount3
+#   sudo apparmor_parser -r /etc/apparmor.d/fusermount3
+#
+# If /etc/apparmor.d/local/fusermount3 already has rules, append the
+# rules below to it instead of replacing it.
+#
+# The Nextcloud container is not confined by AppArmor (apparmor:unconfined
+# in docker-compose.yml), so the profile of the host OS is applied to
+# fusermount3 in the container.  The profile allows mounting only on
+# some directories such as the home directories and /mnt.
+
+# gfarm2fs is mounted on /gf/<mountpoint> in the container
+mount fstype=fuse.gfarm2fs options=(nosuid,nodev) options in (ro,rw,noatime,dirsync,nodiratime,noexec,sync) -> /gf/**/,
+umount /gf/**/,
+# fusermount3 (setuid root) accesses the mountpoint, which is owned by
+# www-data and is not accessible by others
+capability dac_override,
