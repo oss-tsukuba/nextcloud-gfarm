@@ -435,7 +435,7 @@ check "messages of gfarm-mount have no unmasked mountpoint hash ($n)" test "$n" 
 c_root "tail -n +$((NCLOG_START + 1)) /var/log/nextcloud/nextcloud.log" > "$WORK/nextcloud.log"
 python3 - "$WORK/nextcloud.log" > "$WORK/nclog.txt" <<'EOF'
 import json, sys
-expected = ('too many XOAUTH2+jwt-agent storages',)
+expected = ('too many XOAUTH2+jwt-agent storages', 'regression-test: ')
 for line in open(sys.argv[1]):
     try:
         j = json.loads(line)
@@ -444,6 +444,8 @@ for line in open(sys.argv[1]):
     if j.get('level', 0) >= 3 and not any(e in j.get('message', '') for e in expected):
         print(j.get('time', ''), j.get('message', '')[:200])
 EOF
+n=$(helper "$NC_CONTAINER" php "$HELPER" password_in_log "$MOUNT_ID" "$NCLOG_START" 2> /dev/null | tail -1)
+check "nextcloud.log does not contain the password of the storage ($n)" test "$n" = 0
 n=$(wc -l < "$WORK/nclog.txt")
 [ "$n" -gt 0 ] && sed "$MASK; s/^/    /" "$WORK/nclog.txt" | head -5
 check "no unexpected errors in nextcloud.log ($n)" test "$n" -eq 0

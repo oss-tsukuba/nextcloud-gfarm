@@ -116,7 +116,11 @@ class Gfarm extends \OC\Files\Storage\Local {
 		return !empty($param) && is_string($param);
 	}
 
-	public function __construct($arguments) {
+	// #[\SensitiveParameter] (PHP 8.2 or later): the arguments contain
+	// the password (e.g. the passphrase of jwt-agent or the shared key),
+	// and Nextcloud logs the arguments in the stack trace of an exception
+	// (e.g. logon failed) in nextcloud.log.
+	public function __construct(#[\SensitiveParameter] $arguments) {
 		$this->config = \OC::$server->get(IConfig::class);
 		$this->enable_debug = $this->config->getSystemValue('debug', false);
 		if ($this->enable_debug) {
@@ -685,7 +689,7 @@ abstract class GfarmAuth {
 		return "/dev/null";
 	}
 
-	protected function file_put($filename, $content) {
+	protected function file_put($filename, #[\SensitiveParameter] $content) {
 		if (! file_exists($filename)) {
 			touch($filename);
 		}
@@ -849,7 +853,7 @@ EOF;
 	}
 
 	// $name: command name for the timeout message
-	protected function run_command_with_password($name, $command, $password, $env, &$stdout, &$stderr) {
+	protected function run_command_with_password($name, $command, #[\SensitiveParameter] $password, $env, &$stdout, &$stderr) {
 		$timeout = Gfarm::command_timeout();
 		$command = Gfarm::with_timeout($command, $timeout);
 		$this->gf->debug($command);
