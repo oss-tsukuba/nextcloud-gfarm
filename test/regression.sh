@@ -314,6 +314,23 @@ check "files of the configured storage are kept" \
 	test "$(c_root "ls -d '$MP.gfarm2.conf' 2>/dev/null | wc -l")" -eq 1
 check "the configured storage is still mounted" is_mounted
 
+# The tests above call run() of the job directly.  Check that the job is
+# registered and runs through the job runner of Nextcloud (info.xml,
+# dependency injection and TimedJob).
+JOB_CLASS='OCA\Files_external_gfarm\Cron\MountpointsCleanup'
+occ background-job:list --class="$JOB_CLASS" --output=json > "$WORK/jobs.json" 2> /dev/null
+JOB_ID=$(json "$WORK/jobs.json" "j[0]['id'] if len(j) == 1 else ''" 2> /dev/null)
+check "background job MountpointsCleanup is registered (id=$JOB_ID)" test -n "$JOB_ID"
+if [ -n "$JOB_ID" ]; then
+	OLD2=/gf/A_regression_job_$(printf 'J%.0s' {1..27})
+	DUMMY_PATHS+=("$OLD2" "$OLD2.gfarm2.conf")
+	c_www "mkdir -m 700 '$OLD2' && echo x > '$OLD2.gfarm2.conf' && touch -d '-20 min' '$OLD2.gfarm2.conf' && touch -h -d '-20 min' '$OLD2'"
+	occ background-job:execute --force-execute "$JOB_ID" > "$WORK/job.out" 2>&1
+	check "background job runs through the job runner (occ background-job:execute)" \
+		test "$(c_root "ls -d '$OLD2' '$OLD2.gfarm2.conf' 2>/dev/null | wc -l")" -eq 0
+	check "the configured storage is still mounted after the background job" is_mounted
+fi
+
 ########################################################################
 section "BUG-5 umount_static stops jwt-agent"
 
