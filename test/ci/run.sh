@@ -94,8 +94,8 @@ wait_nextcloud() {
 	local i
 	for ((i = 0; i < 180; i++)); do
 		if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$CI_HTTP_PORT/status.php")" = 200 ] &&
-		   occ status --output=json 2> /dev/null | grep -q '"needsDbUpgrade":false' &&
-		   occ app:list --output=json 2> /dev/null | grep -q '"files_external_gfarm"'; then
+		   occ status --output=json 2> /dev/null | grep '"needsDbUpgrade":false' > /dev/null &&
+		   occ app:list --output=json 2> /dev/null | grep '"files_external_gfarm"' > /dev/null; then
 			return 0
 		fi
 		sleep 5

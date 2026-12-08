@@ -33,7 +33,7 @@ copy0()
 
     [ "$src" == "$dst" ] && exit 1
     rm -rf "$dst"
-    cp -pr "$src" "$dst"
+    cp -pR "$src" "$dst"
     chmod -R go-rwx "$dst"
     chown0 "$dst"
 }

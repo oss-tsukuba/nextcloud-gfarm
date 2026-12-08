@@ -97,7 +97,7 @@ IFS='
 '
 for kv in $(cat "${ENV_FILE_COMMON}" "${ENV_FILE_TEMPLATE}"); do
     [[ "$kv" =~ "=" ]] || continue
-    echo "$kv" | grep -q "^\s*#.*$" && continue
+    echo "$kv" | grep "^\s*#.*$" > /dev/null && continue
     k=${kv%=*}
     v=${kv#*=}
 
