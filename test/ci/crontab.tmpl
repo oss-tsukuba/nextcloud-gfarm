@@ -1,0 +1,3 @@
+# test/ci: no background jobs (cron.php) during the regression test.
+# The first run on a new instance takes a long time and keeps the Gfarm
+# storage busy (fusermount -u fails).

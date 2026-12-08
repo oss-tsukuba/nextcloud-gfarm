@@ -3,6 +3,12 @@ Release note for Nextcloud-Gfarm 2.3.2
 
 [unreleased]
 
+Security fix
+* the password of a Gfarm storage (e.g. the passphrase of jwt-agent or
+  the shared key) was written in nextcloud.log in the stack trace of
+  an exception (e.g. when logon failed); hide it with
+  #[\SensitiveParameter] (PHP 8.2 or later)
+
 Bug fix
 * jwt-agent, myproxy-logon and gfstatus -S time out after
   GFARM_MOUNT_TIMEOUT seconds like gfarm-mount; the request (e.g.
@@ -17,7 +23,14 @@ Updated feature
   shell scripts, and php -l on PHP 8.0 to 8.5, run by GitHub Actions
   on push and pull requests
 * fix shellcheck errors and warnings in shell scripts
-* regression test: test timeouts of gfstatus -S and jwt-agent
+* regression test: test timeouts of gfstatus -S and jwt-agent, and
+  check that nextcloud.log does not contain the password
+* regression test on GitHub Actions with a minimal Gfarm file system
+  (test/ci/run.sh)
+* apparmor-fusermount3: rules to add to the AppArmor profile of
+  fusermount3 on the host OS (/etc/apparmor.d/fusermount3, e.g. Ubuntu
+  26.04), which denies mounting gfarm2fs in the container
+  ("fusermount3: mount failed: Permission denied"); see README.md
 
 Release note for Nextcloud-Gfarm 2.3.1
 ======================================

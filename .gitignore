@@ -7,3 +7,4 @@
 /gfarm_shared_key
 /secrets
 /nextcloud/commit_hash.sh
+/test/ci/work

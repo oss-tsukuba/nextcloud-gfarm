@@ -1,0 +1,59 @@
+name: regression
+
+# Regression test (test/regression.sh) with a minimal Gfarm file system
+# (gfmd + gfsd + PostgreSQL, tls_sharedsecret) in Docker.  See
+# test/ci/run.sh.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: regression test (shared key)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: FUSE and AppArmor
+        run: |
+          ls -l /dev/fuse
+          # AppArmor profile of fusermount3 on the host (Ubuntu 26.04)
+          # denies mounting gfarm2fs in the container.  Keep the
+          # profile, and allow it by local additions
+          if [ -f /etc/apparmor.d/fusermount3 ]; then
+            sudo install -D -m 644 apparmor-fusermount3 /etc/apparmor.d/local/fusermount3
+            sudo apparmor_parser -r /etc/apparmor.d/fusermount3
+          fi
+          sudo aa-status 2> /dev/null | grep -i fuse || echo "no AppArmor profile for FUSE"
+      # cache the image layers in the GitHub Actions cache
+      - uses: docker/setup-buildx-action@v4
+      - uses: crazy-max/ghaction-github-runtime@v4
+      - name: build and start
+        env:
+          CI_COMPOSE_EXTRA: test/ci/docker-compose.gha.yml
+        run: test/ci/run.sh up
+      - name: regression test
+        run: test/ci/run.sh test
+      - name: logs
+        if: failure()
+        env:
+          CI_COMPOSE_EXTRA: test/ci/docker-compose.gha.yml
+        run: |
+          test/ci/run.sh logs
+          echo "### AppArmor denials"
+          sudo journalctl -k --no-pager 2> /dev/null | grep 'apparmor="DENIED"' | tail -10 || :
+      - name: down
+        if: always()
+        env:
+          CI_COMPOSE_EXTRA: test/ci/docker-compose.gha.yml
+        run: test/ci/run.sh down
