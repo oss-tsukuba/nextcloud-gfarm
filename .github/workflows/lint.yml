@@ -1,0 +1,40 @@
+name: lint
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    name: shell scripts (bash -n, shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: lint
+        env:
+          SHELLCHECK: docker run --rm -v ${{ github.workspace }}:/mnt:ro -w /mnt koalaman/shellcheck:v0.10.0
+        run: test/lint.sh
+
+  php:
+    name: php -l (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.0', '8.1', '8.2', '8.3', '8.4', '8.5']
+    container: php:${{ matrix.php }}-cli
+    steps:
+      - uses: actions/checkout@v4
+      - name: php -l
+        run: |
+          status=0
+          for f in $(find nextcloud/app-gfarm test -name '*.php' | sort); do
+            php -l "$f" || { echo "FAIL: $f"; status=1; }
+          done
+          echo "checked $(find nextcloud/app-gfarm test -name '*.php' | wc -l) files"
+          exit $status

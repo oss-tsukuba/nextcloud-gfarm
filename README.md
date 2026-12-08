@@ -612,6 +612,14 @@ OIDC_LOGIN_DEFAULT_QUOTA=1000000000
   - `git tag -a <VERSION> -m 'v<VERSION>'`
   - `git push origin <VERSION>`
 
+- Static checks (`test/lint.sh`)
+  - GitHub Actions (`.github/workflows/lint.yml`) runs them on push to
+    master and on pull requests: `bash -n`/`sh -n` and shellcheck
+    (severity: error) for shell scripts, and `php -l` on PHP 8.0 to 8.5.
+  - run `test/lint.sh` locally before committing (it uses the
+    koalaman/shellcheck Docker image if shellcheck is not installed).
+  - `SHELLCHECK_SEVERITY=warning test/lint.sh` shows more warnings.
+
 - Regression test (`test/regression.sh`)
   - Use a test environment (not a production environment): the test
     unmounts and mounts the storage several times, creates and deletes
