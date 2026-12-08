@@ -14,7 +14,7 @@ jobs:
     name: shell scripts (bash -n, shellcheck)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: lint
         env:
           SHELLCHECK: docker run --rm -v ${{ github.workspace }}:/mnt:ro -w /mnt koalaman/shellcheck:v0.10.0
@@ -29,7 +29,7 @@ jobs:
         php: ['8.0', '8.1', '8.2', '8.3', '8.4', '8.5']
     container: php:${{ matrix.php }}-cli
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: php -l
         run: |
           status=0
