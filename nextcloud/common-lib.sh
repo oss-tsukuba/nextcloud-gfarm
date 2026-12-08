@@ -1,22 +1,23 @@
+# shellcheck shell=bash
 ERR()
 {
-    echo >&2 "ERR: $@"
+    echo >&2 "ERR: $*"
 }
 
 WARN()
 {
-    echo >&2 "WARN: $@"
+    echo >&2 "WARN: $*"
 }
 
 INFO()
 {
-    echo >&2 "INFO: $@"
+    echo >&2 "INFO: $*"
 }
 
 DEBUG()
 {
     if [ ${NEXTCLOUD_GFARM_DEBUG} -eq 1 ]; then
-        echo >&2 "DEBUG: $@"
+        echo >&2 "DEBUG: $*"
     fi
 }
 
@@ -66,7 +67,7 @@ retry_command()
     COUNT=1
     until "$@"; do
         [ ${COUNT} -ge ${MAX_RETRY} ] && return 1  # FAIL
-        INFO "Retry [$(( COUNT++ ))/${MAX_RETRY}]: $@"
+        INFO "Retry [$(( COUNT++ ))/${MAX_RETRY}]: $*"
         sleep 1
     done
     return 0

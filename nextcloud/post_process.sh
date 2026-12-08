@@ -174,7 +174,7 @@ LINK_DATA="${HOMEDIR}/data"
 [ -d "${LINK_DATA}" -a ! -h "${LINK_DATA}" ] && rmdir "${LINK_DATA}"
 [ -h "${LINK_DATA}" ] || ${SUDO_USER} ln -s "${DATA_DIR}" "${LINK_DATA}"
 
-ARGS="$@"
+ARGS="$*"
 pid=0
 stop()
 {
@@ -195,5 +195,5 @@ pid=$!
 set +e
 wait $pid
 status=$?
-echo "EXIT(status=$status): $@" 1>&2
+echo "EXIT(status=$status): $*" 1>&2
 exit $status

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 set -eu
 #set -x
 
