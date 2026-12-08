@@ -11,7 +11,7 @@ source ${CONFIG_LIB}
 : ${RESTORE_TEST:=0}
 
 # root only
-[ $(id -u) -eq 0 ] || exit 1
+[ "$(id -u)" -eq 0 ] || exit 1
 
 if [ -f "${RESTORE_FLAG_PATH}" ]; then
     WARN "restore.sh is ignored (already restored)"

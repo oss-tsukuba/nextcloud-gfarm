@@ -17,7 +17,7 @@ BACKUP_FLAG="/tmp/nc-gfarm-backup"
 TMP_SUFFIX=".tmp"
 
 # ${NEXTCLOUD_USER} only
-[ $(whoami) = "${NEXTCLOUD_USER}" ] || exit 1
+[ "$(whoami)" = "${NEXTCLOUD_USER}" ] || exit 1
 
 TMPDIR="$(mktemp --directory)"
 

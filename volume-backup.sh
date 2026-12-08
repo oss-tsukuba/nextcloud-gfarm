@@ -2,7 +2,7 @@
 
 set -eu
 
-BASEDIR=$(dirname $(realpath $0))
+BASEDIR=$(dirname "$(realpath "$0")")
 source ${BASEDIR}/volume-backup-common.sh
 
 OUT_DIR="${1:-}"
@@ -25,7 +25,6 @@ call_on_error()
 
 NAME=nextcloud-gfarm-backup-$(date +%Y%m%d-%H%M)
 NAME_TAR=${NAME}.tar
-NAME_ENC=${NAME_TAR}.enc
 WORKDIR=${TMPDIR}/${NAME}
 
 cd ${BASEDIR}
@@ -39,7 +38,7 @@ make occ-maintenancemode-on
 # immediately after starting maintenancemode-on
 retry() {
     RETRY=5
-    for i in $(seq ${RETRY}); do
+    for _ in $(seq ${RETRY}); do
         "$@" && return 0
     done
 }
@@ -79,7 +78,7 @@ ${DOCKER} run --rm \
            --workdir / \
            --entrypoint chown \
            ${IMAGE} \
-           $(id -u) "/output/${NAME_TAR}"
+           "$(id -u)" "/output/${NAME_TAR}"
 
 make occ-maintenancemode-off
 

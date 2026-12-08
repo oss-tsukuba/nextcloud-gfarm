@@ -48,7 +48,7 @@ if [ ${NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR} -eq 1 ]; then
     fi
 else # NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR
     # ${DATA_DIR} is not used.
-    if [ ! -h "${DATA_DIR}" -a -d "${DATA_DIR}" ]; then
+    if [ ! -h "${DATA_DIR}" ] && [ -d "${DATA_DIR}" ]; then
         if [ -d "${TMP_DATA_DIR}" ]; then
             # NOTE: remove TMP_DATA_DIR
             ${SUDO_USER} rm -rf "${TMP_DATA_DIR}"
@@ -171,7 +171,7 @@ mkdir -p "${BACKUP_DIR}"
 chown0 "${BACKUP_DIR}"
 
 LINK_DATA="${HOMEDIR}/data"
-[ -d "${LINK_DATA}" -a ! -h "${LINK_DATA}" ] && rmdir "${LINK_DATA}"
+[ -d "${LINK_DATA}" ] && [ ! -h "${LINK_DATA}" ] && rmdir "${LINK_DATA}"
 [ -h "${LINK_DATA}" ] || ${SUDO_USER} ln -s "${DATA_DIR}" "${LINK_DATA}"
 
 ARGS="$*"

@@ -2,7 +2,7 @@
 
 set -eu
 
-BASEDIR=$(dirname $(realpath $0))
+BASEDIR=$(dirname "$(realpath "$0")")
 source ${BASEDIR}/volume-backup-common.sh
 
 IN_FILE="${1:-}"

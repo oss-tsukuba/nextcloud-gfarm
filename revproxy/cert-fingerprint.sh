@@ -2,10 +2,10 @@
 
 DIR=/etc/nginx/certs
 
-for f in $(find ${DIR} -name *.crt); do
+find "${DIR}" -name '*.crt' | while IFS= read -r f; do
     echo "filename: $f"
-    echo -n "    "
-    openssl x509 -fingerprint -noout -sha1 -in $f
-    echo -n "    "
-    openssl x509 -fingerprint -noout -sha256 -in $f
+    printf '    '
+    openssl x509 -fingerprint -noout -sha1 -in "$f"
+    printf '    '
+    openssl x509 -fingerprint -noout -sha256 -in "$f"
 done

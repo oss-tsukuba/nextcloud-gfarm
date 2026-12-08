@@ -1,4 +1,6 @@
 #!/bin/bash
+# variables are used by the scripts that source this file
+# shellcheck disable=SC2034
 
 NCGFARM_DIR="/nc-gfarm"
 CONFIG_LIB="${NCGFARM_DIR}/common-lib.sh"

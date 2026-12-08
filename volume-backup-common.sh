@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+# variables are used by the scripts that source this file
+# shellcheck disable=SC2034
 set -eu
 #set -x
 

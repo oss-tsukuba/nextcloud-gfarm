@@ -10,14 +10,14 @@
 #   SHELLCHECK: shellcheck command
 #     (default: shellcheck if installed, otherwise the
 #      koalaman/shellcheck Docker image)
-#   SHELLCHECK_SEVERITY: minimum severity to report (default: error)
+#   SHELLCHECK_SEVERITY: minimum severity to report (default: warning)
 
 set -eu
 
 cd "$(dirname "$0")/.."
 
 SHELLCHECK_IMAGE=koalaman/shellcheck:v0.10.0
-SHELLCHECK_SEVERITY=${SHELLCHECK_SEVERITY:-error}
+SHELLCHECK_SEVERITY=${SHELLCHECK_SEVERITY:-warning}
 
 # shell scripts: *.sh and files with a sh/bash shebang (no symlinks)
 list_shell_scripts()

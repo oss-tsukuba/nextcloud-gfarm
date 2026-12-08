@@ -1,0 +1,6 @@
+# shellcheck configuration (used by test/lint.sh)
+#
+# SC1090: config.sh and other files are sourced through variables or
+# paths in the container (e.g. /nc-gfarm/config.sh), which shellcheck
+# cannot follow.
+disable=SC1090

@@ -13,7 +13,7 @@ SILENT="-s"
 
 COMPOSE=$(make -s ECHO_COMPOSE)
 
-eval $(cat config.env | egrep  '^(PROTOCOL|HTTP_PORT|HTTPS_PORT|SERVER_NAME)=')
+eval "$(grep -E '^(PROTOCOL|HTTP_PORT|HTTPS_PORT|SERVER_NAME)=' config.env)"
 
 if [ "${PROTOCOL}" = "https" ]; then
     PORT=${HTTPS_PORT:-443}

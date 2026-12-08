@@ -5,7 +5,7 @@ set -x
 
 # for "make init-dev"
 
-eval $(cat config.env | egrep '^(GFARM_CONF_USER_DIR_FROM|GFARM_CONF_USER_DIR)=')
+eval "$(grep -E '^(GFARM_CONF_USER_DIR_FROM|GFARM_CONF_USER_DIR)=' config.env)"
 
 FROM=${GFARM_CONF_USER_DIR_FROM:-${HOME}}
 TO=${GFARM_CONF_USER_DIR}

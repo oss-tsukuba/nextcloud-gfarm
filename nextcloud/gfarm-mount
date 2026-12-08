@@ -180,7 +180,7 @@ lock_expired()
 {
     min=1  # find rounds mmin down, delaying the match beyond the nominal threshold.
     num=$(find "$lockfile" -maxdepth 0 -type d -mmin +${min} 2> /dev/null | wc -l)
-    if [ -e "$lockfile" -a  $num -eq 1 ]; then
+    if [ -e "$lockfile" ] && [ "$num" -eq 1 ]; then
         return 0  # expired
     fi
     return 1

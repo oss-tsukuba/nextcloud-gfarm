@@ -241,7 +241,8 @@ EOF
 fi
 
 if [ ${IMPORT_CA_FROM_TLS_CERTIFICATES_DIR} -eq 1 ]; then
-    for entry in $(ls -1 ${TLS_CERTIFICATES_DIR}/*.[0-9]); do
+    for entry in "${TLS_CERTIFICATES_DIR}"/*.[0-9]; do
+        [ -e "$entry" ] || continue
         bname=$(basename "$entry")
         ln -fs "$entry" /usr/local/share/ca-certificates/${bname}.crt
     done
