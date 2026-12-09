@@ -14,6 +14,7 @@ This is a part of the documents of [Nextcloud-Gfarm](../README.md).
 
 - How to change Nextcloud-Gfarm version
   - update `version.sh`
+  - update `RELNOTES.md` (the version and the release date)
   - update
     `nextcloud/app-gfarm/html/custom_apps/files_external_gfarm/appinfo/info.xml`:`version`
   - `git tag -a <VERSION> -m 'v<VERSION>'`

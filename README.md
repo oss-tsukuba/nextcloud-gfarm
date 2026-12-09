@@ -35,9 +35,10 @@ IMAGE)](https://github.com/docker-library/docs/blob/master/nextcloud/README.md).
 - Once a Gfarm file has been accessed, the filename is stored in Nextcloud's
   database.
   - The file contents are not stored in Nextcloud's database.
-- Users who are allowed to mount external storages (`Allow people to mount
-  external storage`, or `Allow users to mount external storage` in older
-  versions of Nextcloud) can mount Gfarm directories with their own credentials.
+- Users who are allowed to mount external storages
+  (`Allow people to mount external storage`, or
+  `Allow users to mount external storage` in older versions of Nextcloud) can
+  mount Gfarm directories with their own credentials.
 - Do not enable `localstorage.allowsymlinks` in the Nextcloud configuration.
   - Gfarm storages are mounted in the container, and users can create symbolic
     links in Gfarm (e.g. with `gfln`).  With this option, such a link can make
@@ -139,9 +140,10 @@ Optional requirements in case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1:
    - If the containers exist, they are recreated.
    - Persistent data (the database, the configuration files, etc.) is not
      removed.
-   - WARNING: `make reborn` (and `make down`) also runs `docker system prune
-     -f`, which removes all stopped containers, unused networks, dangling images
-     and the build cache on the host, including those of other projects.
+   - WARNING: `make reborn` (and `make down`) also runs
+     `docker system prune -f`, which removes all stopped containers, unused
+     networks, dangling images and the build cache on the host, including those
+     of other projects.
    - When NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1, you need to input the
      password of myproxy-logon or grid-proxy-init for the Gfarm system user
      unless you use the shared key authentication.
@@ -149,11 +151,15 @@ Optional requirements in case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1:
    HTTPS in one of the following ways.
    - NOTE: The HTTPS port is disabled when the certificate files do not exist.
    - Copy the following files to the `/etc/nginx/certs` volume of the reverse
-     proxy container by `sudo docker cp <filename>
-     nextcloud-gfarm-revproxy-1:/etc/nginx/certs/<filename>`:
+     proxy container:
      - ${SERVER_NAME}.key (SSL_KEY)
      - ${SERVER_NAME}.csr (SSL_CSR)
      - ${SERVER_NAME}.crt (SSL_CERT)
+
+     ```bash
+     sudo docker cp <filename> nextcloud-gfarm-revproxy-1:/etc/nginx/certs/<filename>
+     ```
+
    - Or write your own docker-compose.override.yml, for example, to use a Let's
      Encrypt certificate by acme-companion for nginx-proxy:
      - <https://github.com/nginx-proxy/acme-companion>
@@ -169,9 +175,9 @@ Optional requirements in case of NEXTCLOUD_GFARM_USE_GFARM_FOR_DATADIR=1:
 12. Open Administration settings -> External storage.
     The following names are those of Nextcloud 35.  The names in
     older versions are shown in parentheses.
-    - To allow users to mount Gfarm by themselves, enable `Allow people to mount
-      external storage` (`Allow users to mount external storage`) and select
-      `Gfarm`.
+    - To allow users to mount Gfarm by themselves, enable
+      `Allow people to mount external storage`
+      (`Allow users to mount external storage`) and select `Gfarm`.
     - To mount a Gfarm directory:
       - Press `Add storage`, and input the folder name.
       - Select `Gfarm` in `External storage`.
