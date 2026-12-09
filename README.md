@@ -66,6 +66,18 @@ For other details, please refer to
     remains enabled, and includes
     `/etc/apparmor.d/local/fusermount3` each time it is loaded.
 
+    The file also has deny rules for the capability `setuid` and the
+    creation of `/run/mount/`.  They are denied by the profile anyway
+    and are harmless, but are logged in the kernel log
+    (`apparmor="DENIED"`) at each mount and unmount.  The deny rules
+    only stop logging them, and do not change the privileges.
+
+    The profile of rsyslogd on the host OS is also applied to rsyslogd
+    in the container.  `apparmor="DENIED" ... profile="rsyslogd" ...
+    capname="chown"` is logged when the container starts, and
+    rsyslogd displays "chown for file '/var/log/syslog' failed".
+    This is harmless.  The messages are logged as usual.
+
 Optional requirements:
 
 - CA certificate files (ex. /etc/grid-security/certificates)
