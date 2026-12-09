@@ -1,0 +1,218 @@
+# Release notes for Nextcloud-Gfarm
+
+## Nextcloud-Gfarm 2.3.2
+
+Not released yet.
+
+### Security fix
+
+- the password of a Gfarm storage (e.g. the passphrase of jwt-agent or
+  the shared key) was written in nextcloud.log in the stack trace of
+  an exception (e.g. when logon failed); hide it with
+  `#[\SensitiveParameter]` (PHP 8.2 or later)
+
+### Bug fix
+
+- jwt-agent, myproxy-logon and gfstatus -S time out after
+  GFARM_MOUNT_TIMEOUT seconds like gfarm-mount; the request (e.g.
+  login) hung until the reverse proxy timed out when a jwt-server, a
+  MyProxy server or a Gfarm server did not respond.  jwt-agent-core
+  is also stopped when jwt-agent times out
+- appinfo/info.xml: require Nextcloud 23 or later (as README.md says)
+  and PHP 8.0 or later
+
+### Updated feature
+
+- static checks (test/lint.sh): bash -n / sh -n and shellcheck for
+  shell scripts, and php -l on PHP 8.0 to 8.5, run by GitHub Actions
+  on push and pull requests
+- fix shellcheck errors and warnings in shell scripts
+- regression test: test timeouts of gfstatus -S and jwt-agent, and
+  check that nextcloud.log does not contain the password
+- regression test on GitHub Actions with a minimal Gfarm file system
+  (test/ci/run.sh)
+- apparmor-fusermount3: rules to add to the AppArmor profile of
+  fusermount3 on the host OS (/etc/apparmor.d/fusermount3, e.g. Ubuntu
+  26.04), which denies mounting gfarm2fs in the container
+  ("fusermount3: mount failed: Permission denied"); see
+  doc/apparmor.md
+
+## Nextcloud-Gfarm 2.3.1
+
+Released on 2026-12-07.
+
+### Security fix
+
+- the username of a Gfarm storage must not contain whitespace or
+  control characters
+- README.md: do not enable localstorage.allowsymlinks
+
+### Bug fix
+
+- when several requests found the same stale lock of gfarm-mount at
+  the same time, they mounted the storage concurrently, and the storage
+  could be unmounted and made unavailable for up to 10 minutes
+  (introduced in 2.3.0)
+- fix a performance regression in 2.3.0: gfarm-mount processed log
+  messages even when debug was disabled
+
+### Updated feature
+
+- update default version to Gfarm 2.8.13
+- check the authentication and the mount in one gfarm-mount process,
+  and do not run id and whoami in config.sh; gfarm-mount takes about
+  27% less time per request than in 2.2.1
+- regression test: test concurrent requests with a stale lock, and
+  tolerate other requests during the test
+- jwt-agent 1.2.0 and jwt-logon 1.2.0 (pinned to the release tags);
+  jwt-agent is built with Go 1.27.4, and the download is verified
+- cyrus-sasl-xoauth2-idp 1.2.0 and scitokens-cpp v1.4.1 (pinned to
+  the release tags)
+- README.md: describe NETWORK1_SUBNET and NETWORK2_SUBNET, and how to
+  run two or more instances on the same host
+
+## Nextcloud-Gfarm 2.3.0
+
+Released on 2026-12-03.
+
+### Security fix
+
+- the jwt-server URL for "XOAUTH2+jwt-agent" is restricted to the
+  URLs specified by the administrator (JWT_SERVER_URLS); the
+  authentication method is disabled if JWT_SERVER_URLS is empty
+- limit the number of jwt-agent processes per user
+  (JWT_AGENT_MAX_PER_USER)
+- the Gfarm directory must be an absolute path without `,` or `\`
+- use a keyed hash for mountpoint names, and mask it in logs
+- remove leftover credential files of deleted storages
+- "Insecure connection" is allowed only when the administrator sets
+  GFARM_ALLOW_INSECURE_CONN=1
+
+### Updated feature
+
+- support Nextcloud 35
+- update default version to Gfarm 2.8.12 and gfarm2fs 3.0.0 (FUSE 3)
+- gfarm2fs runs multithreaded
+- timeout of mounting a Gfarm storage (GFARM_MOUNT_TIMEOUT, default
+  60 seconds); a request fails instead of hanging until the reverse
+  proxy times out when a Gfarm server does not respond
+- the Gfarm directory and "Insecure connection" are validated when the
+  storage is saved
+- add a regression test (test/regression.sh)
+
+### Bug fix
+
+- do not show an empty directory when gfarm2fs is not mounted, which
+  could remove the file cache and the shares
+- fix an infinite wait for a stale lock of gfarm-mount
+- gfarm-mount left a stale lock when it was terminated by a signal,
+  and removed the lock of another process when it was terminated while
+  waiting for the lock
+- do not remount when another process has just mounted the storage
+- fix editing personal Gfarm storages on Nextcloud 34
+- the cleanup job did not catch PHP errors
+- do not save the detection result of authentication methods when
+  gfstatus fails
+- fix errors in README.md
+
+See [Upgrade notes](doc/operation.md#upgrade-notes-from-221-or-earlier)
+before upgrading.
+
+## Nextcloud-Gfarm 2.2.1
+
+Released on 2026-09-16.
+
+### Updated feature
+
+- support Nextcloud 34
+- disable NEXTCLOUD_FILES_SCAN_TIME by default to speed up file scanning
+- update default version to Gfarm 2.8.10
+
+## Nextcloud-Gfarm 2.2.0
+
+Released on 2026-06-08.
+
+### Updated feature
+
+- support Nextcloud 32 and 33
+- update default version to Gfarm 2.8.9
+
+## Nextcloud-Gfarm 2.1.1
+
+Released on 2025-05-20.
+
+### Updated feature
+
+- update mariadb from 10.5 to 11.4
+
+## Nextcloud-Gfarm 2.1.0
+
+Released on 2025-05-18.
+
+### Updated feature
+
+- support Nextcloud 30 and 31
+- update default version to Gfarm 2.8.7 and Gfarm2fs 1.2.22
+
+## Nextcloud-Gfarm 2.0.0
+
+Released on 2024-06-28.
+
+### New feature
+
+- support XOAUTH2 by jwt-agent
+- support uploading big files
+
+### New configuration parameter
+
+- NEXTCLOUD_GFARM_UPLOAD_LIMIT - default is 0 (unlimited)
+
+### Updated feature
+
+- support Nextcloud 29
+- update default version to Gfarm 2.8.4 and Gfarm2fs 1.2.21
+
+## Nextcloud-Gfarm 1.0.4
+
+Released on 2023-04-01.
+
+### Updated feature
+
+- support arm64
+- more robust sanity check
+- update default version to Gfarm 2.7.22 and Gfarm2fs 1.2.17
+
+## Nextcloud-Gfarm 1.0.3
+
+Released on 2023-03-25.
+
+### Bug fix
+
+- fix a problem such that file lists and settings cannot be accessed
+  when a proxy certificate is expired, introduced in version 1.0.2.
+
+## Nextcloud-Gfarm 1.0.2
+
+Released on 2023-03-20.
+
+### Updated feature
+
+- update README.md
+- make Gfarm access robust
+
+## Nextcloud-Gfarm 1.0.1
+
+Released on 2023-03-16.
+
+### Updated feature
+
+- support Gfarm 2.7.21 or later
+
+## Nextcloud-Gfarm 1.0.0
+
+Released on 2023-03-09.
+
+This is a Nextcloud container with Gfarm backend storage, which
+extends the official Nextcloud container image.  It includes an
+external storage app for Gfarm that enables access to Gfarm file
+system.

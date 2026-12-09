@@ -1,4 +1,7 @@
-# markdownlint configuration for README.md and doc/*.md
+# markdownlint configuration for README.md, RELNOTES.md and doc/*.md
 MD013:
   # do not wrap the examples of log messages
   code_blocks: false
+MD024:
+  # RELNOTES.md has the same headings (e.g. "Bug fix") in each release
+  siblings_only: true
