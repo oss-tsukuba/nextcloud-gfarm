@@ -1,0 +1,4 @@
+# markdownlint configuration for README.md and doc/*.md
+MD013:
+  # do not wrap the examples of log messages
+  code_blocks: false

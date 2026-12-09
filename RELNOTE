@@ -30,7 +30,8 @@ Updated feature
 * apparmor-fusermount3: rules to add to the AppArmor profile of
   fusermount3 on the host OS (/etc/apparmor.d/fusermount3, e.g. Ubuntu
   26.04), which denies mounting gfarm2fs in the container
-  ("fusermount3: mount failed: Permission denied"); see README.md
+  ("fusermount3: mount failed: Permission denied"); see
+  doc/apparmor.md
 
 Release note for Nextcloud-Gfarm 2.3.1
 ======================================
