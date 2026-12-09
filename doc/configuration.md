@@ -134,6 +134,12 @@ The default values are specified in `docker-compose.yml`.
     the networks cannot be created ("Pool overlaps with other one on this
     address space").
 
+## Parameters for the login using Keycloak
+
+See [Using Keycloak to login](keycloak.md) for OIDC_LOGIN_ENABLE,
+OIDC_LOGIN_URL, OIDC_LOGIN_CLIENT_ID, OIDC_LOGIN_CLIENT_SECRET,
+OIDC_LOGIN_LOGOUT_URL and OIDC_LOGIN_DEFAULT_QUOTA.
+
 ## Running two or more instances on the same host
 
 Each instance needs its own copy of this directory (`config.env`, `secrets` and

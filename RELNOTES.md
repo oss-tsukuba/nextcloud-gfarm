@@ -22,8 +22,8 @@ Not released yet.
   and PHP 8.0 or later
 - OIDC_LOGIN_URL, OIDC_LOGIN_CLIENT_ID, OIDC_LOGIN_CLIENT_SECRET,
   OIDC_LOGIN_LOGOUT_URL and OIDC_LOGIN_DEFAULT_QUOTA were not set
-  correctly in oidc.config.php when they included "&", ";" or "\\"
-  (e.g. "&" in a logout URL)
+  correctly in oidc.config.php when they included "&", ";", "\\" or
+  "'" (e.g. "&" in a logout URL)
 
 ### Updated feature
 

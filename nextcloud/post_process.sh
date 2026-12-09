@@ -129,10 +129,11 @@ done
 if [ ${OIDC_LOGIN_ENABLE} -eq 1 ]; then
     ${OCC} app:enable oidc_login
 
-    # escape the characters that are special in the replacement of
-    # sed (e.g. "&" in a URL)
+    # the values are embedded in single-quoted strings of PHP by sed.
+    # escape the characters that are special in the strings (\ and '),
+    # and then those in the replacement of sed (e.g. "&" in a URL)
     sed_escape() {
-	printf '%s' "$1" | sed -e 's/[\\&;]/\\&/g'
+	printf '%s' "$1" | sed -e "s/[\\\\']/\\\\&/g" -e 's/[\\&;]/\\&/g'
     }
 
     # overwrite
