@@ -17,17 +17,22 @@ oidc_login 3.4.0.
 The following names are those of the administration console of
 Keycloak 26.4.
 
-1. Create a realm.
+1. Create a realm (`Manage realms` -> `Create realm`).
 2. Create a client (`Clients` -> `Create client`).
-   - `Client ID`: any name (e.g. `nextcloud`)
-   - `Client authentication`: `On` (it was `Access Type`: `confidential`
-     in old versions of Keycloak)
-   - `Valid redirect URIs`: `https://<Nextcloud name>/*`
-   - `Advanced` -> `Fine grain OpenID Connect configuration` ->
-     `ID token signature algorithm`: `RS256`
-   - Copy `Client Secret` in `Credentials`.  It is specified in
+   - `General settings`: specify any name in `Client ID` (e.g.
+     `nextcloud`), and press `Next`.
+   - `Capability config`: turn on `Client authentication` (it was
+     `Access Type`: `confidential` in old versions of Keycloak), and press
+     `Next`.
+   - `Login settings`: specify `https://<Nextcloud name>/*` in
+     `Valid redirect URIs`, and press `Save`.
+3. Configure the client.
+   - `Advanced` tab -> `Fine grain OpenID Connect configuration` ->
+     `ID token signature algorithm`: select `RS256`, and press `Save`.
+   - `Credentials` tab: copy `Client Secret`.  It is specified in
      `OIDC_LOGIN_CLIENT_SECRET`.
-3. Add users.
+4. Add users (`Users` -> `Create new user`), and set their passwords
+   (`Credentials` tab of the user -> `Set password`).
 
 The user name (`preferred_username`), the first name and the email
 address in Keycloak are used as the user ID, the display name and the
@@ -35,15 +40,21 @@ email address in Nextcloud.
 
 ### Quota of each user (optional)
 
-1. Define the user attribute: `Realm settings` -> `User profile` ->
-   `Create attribute`, and specify `ownCloudQuota` as the attribute name.
-   Without this, Keycloak does not save the attribute of users.
+1. Define the user attribute: `Realm settings` -> `User profile` tab ->
+   `Create attribute`, specify `ownCloudQuota` in `Attribute [Name]`, and
+   press `Create`.
+   - Without this, Keycloak does not save the attribute of users.
+   - By default, only administrators can edit the attribute
+     (`Who can edit?`).  Do not allow users to edit it.
 2. Add a mapper to the client: `Clients` -> the client -> `Client scopes`
-   -> `<Client ID>-dedicated` -> `Add mapper` -> `By configuration` ->
-   `User Attribute`.
-   - `Name`, `User Attribute` and `Token Claim Name`: `ownCloudQuota`
+   tab -> `<Client ID>-dedicated` -> `Configure a new mapper` (or
+   `Add mapper` -> `By configuration` when the client already has
+   mappers) -> `User Attribute`.
+   - `Name` and `Token Claim Name`: `ownCloudQuota`
+   - `User Attribute`: select `ownCloudQuota`
    - `Claim JSON Type`: `String`
-3. Specify the quota in bytes in `ownCloudQuota` of each user.
+3. Specify the quota in bytes in `ownCloudQuota` of each user, which is
+   displayed in the `Details` tab of the user.
 
 The quota is applied when the user logs in.  See
 `OIDC_LOGIN_DEFAULT_QUOTA` below for users without `ownCloudQuota`.
@@ -55,9 +66,10 @@ The quota is applied when the user logs in.  See
    - `Client ID`: select the client
    - `Name` and `Token Claim Name`: `ownCloudGroups`
    - `Claim JSON Type`: `String`
-   - `Multivalued`: `On`
-2. Create roles in the client (`Roles` -> `Create role`), and assign
-   them to users (`Role mapping` -> `Assign role`).
+   - `Multivalued`: `On` (default)
+2. Create roles in the client (`Roles` tab of the client ->
+   `Create role`), and assign them to users (`Role mapping` tab of the
+   user -> `Assign role` -> `Client roles`).
 3. Create the groups of the same names as the roles in Nextcloud.
 
 A user is added to the Nextcloud groups of the same names as the roles
@@ -110,3 +122,16 @@ OIDC_LOGIN_DEFAULT_QUOTA=1000000000
 
 For the other parameters of oidc_login, see and edit
 `nextcloud/oidc.config.php.tmpl`, and run `make reborn`.
+
+## Login and logout
+
+- The login page of Nextcloud has the button `Log in with OpenID`,
+  which redirects the user to the login page of Keycloak.  After the
+  login, the user is redirected to Nextcloud.  The form of the account
+  name and the password of Nextcloud is still displayed, and can be used
+  by the local users such as `admin`.
+- A Nextcloud user is created at the first login.  The display name
+  cannot be changed in Nextcloud.
+- `Log out` of Nextcloud redirects the user to Keycloak
+  (OIDC_LOGIN_LOGOUT_URL).  Keycloak asks "Do you want to log out?",
+  and redirects the user to the login page of Nextcloud.
