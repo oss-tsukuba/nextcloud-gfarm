@@ -129,12 +129,19 @@ done
 if [ ${OIDC_LOGIN_ENABLE} -eq 1 ]; then
     ${OCC} app:enable oidc_login
 
+    # the values are embedded in single-quoted strings of PHP by sed.
+    # escape the characters that are special in the strings (\ and '),
+    # and then those in the replacement of sed (e.g. "&" in a URL)
+    sed_escape() {
+	printf '%s' "$1" | sed -e "s/[\\\\']/\\\\&/g" -e 's/[\\&;]/\\&/g'
+    }
+
     # overwrite
-    sed -e "s;@OIDC_LOGIN_URL@;${OIDC_LOGIN_URL};" \
-	-e "s;@OIDC_LOGIN_CLIENT_ID@;${OIDC_LOGIN_CLIENT_ID};" \
-	-e "s;@OIDC_LOGIN_CLIENT_SECRET@;${OIDC_LOGIN_CLIENT_SECRET};" \
-	-e "s;@OIDC_LOGIN_LOGOUT_URL@;${OIDC_LOGIN_LOGOUT_URL};" \
-	-e "s;@OIDC_LOGIN_DEFAULT_QUOTA@;${OIDC_LOGIN_DEFAULT_QUOTA};" \
+    sed -e "s;@OIDC_LOGIN_URL@;$(sed_escape "${OIDC_LOGIN_URL}");" \
+	-e "s;@OIDC_LOGIN_CLIENT_ID@;$(sed_escape "${OIDC_LOGIN_CLIENT_ID}");" \
+	-e "s;@OIDC_LOGIN_CLIENT_SECRET@;$(sed_escape "${OIDC_LOGIN_CLIENT_SECRET}");" \
+	-e "s;@OIDC_LOGIN_LOGOUT_URL@;$(sed_escape "${OIDC_LOGIN_LOGOUT_URL}");" \
+	-e "s;@OIDC_LOGIN_DEFAULT_QUOTA@;$(sed_escape "${OIDC_LOGIN_DEFAULT_QUOTA}");" \
 	"${OIDC_LOGIN_CONFIG_TEMPLATE}" \
 	| dd of=${OIDC_LOGIN_CONFIG}
     chown0 ${OIDC_LOGIN_CONFIG}
