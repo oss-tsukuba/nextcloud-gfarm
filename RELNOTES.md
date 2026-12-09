@@ -20,6 +20,10 @@ Not released yet.
   is also stopped when jwt-agent times out
 - appinfo/info.xml: require Nextcloud 23 or later (as README.md says)
   and PHP 8.0 or later
+- OIDC_LOGIN_URL, OIDC_LOGIN_CLIENT_ID, OIDC_LOGIN_CLIENT_SECRET,
+  OIDC_LOGIN_LOGOUT_URL and OIDC_LOGIN_DEFAULT_QUOTA were not set
+  correctly in oidc.config.php when they included "&", ";" or "\\"
+  (e.g. "&" in a logout URL)
 
 ### Updated feature
 
@@ -36,6 +40,14 @@ Not released yet.
   26.04), which denies mounting gfarm2fs in the container
   ("fusermount3: mount failed: Permission denied"); see
   doc/apparmor.md
+- README.md: proofread, and split into README.md and doc/*.md
+  (configuration, operation, AppArmor, Keycloak and development);
+  correct NEXTCLOUD_VERSION to set when downgrading is refused, and
+  warn that "make reborn" and "make down" run "docker system prune -f"
+- RELNOTE is converted to Markdown, and renamed to RELNOTES.md
+- doc/keycloak.md: update for Keycloak 26.4 and Nextcloud 35; describe
+  OIDC_LOGIN_URL and OIDC_LOGIN_LOGOUT_URL, which are required for
+  Keycloak 17 or later
 
 ## Nextcloud-Gfarm 2.3.1
 

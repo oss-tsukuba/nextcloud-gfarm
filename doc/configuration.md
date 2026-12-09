@@ -3,8 +3,8 @@
 This is a part of the documents of [Nextcloud-Gfarm](../README.md).
 
 The values in `config.env` can be overridden by environment variables.  For
-details: [Ways to set environment variables in
-Compose](https://docs.docker.com/compose/environment-variables/set-environment-variables/)
+details, see [Ways to set environment variables in
+Compose](https://docs.docker.com/compose/environment-variables/set-environment-variables/).
 
 ## Configuration format
 

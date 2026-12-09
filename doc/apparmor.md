@@ -37,14 +37,19 @@ sudo apparmor_parser -r /etc/apparmor.d/fusermount3
   required to mount gfarm2fs.
 - Deny the capability `setuid` and the creation of `/run/mount/`
   explicitly.  The profile denies them even without these rules, and
-  mounting works without them, but each denial is recorded in the
-  kernel log (`apparmor="DENIED"`) at every mount and unmount.  The
-  deny rules only stop these log messages, and do not change what
+  mounting works although they are denied, but each denial is recorded
+  in the kernel log (`apparmor="DENIED"`) at every mount and unmount.
+  The deny rules only stop these log messages, and do not change what
   fusermount3 is allowed to do.
 
-One denial remains in the kernel log, and can be ignored: the profile
+One denial remains in the kernel log, and can be ignored.  The profile
 of rsyslogd on the host OS is also applied to rsyslogd in the
-container, and `apparmor="DENIED" ... profile="rsyslogd" ...
-capname="chown"` is recorded when the container starts.  rsyslogd in
-the container displays "chown for file '/var/log/syslog' failed", but
-it records messages as usual.
+container, and the following message is recorded when the container
+starts:
+
+```text
+apparmor="DENIED" operation="capable" class="cap" profile="rsyslogd" ... capname="chown"
+```
+
+rsyslogd in the container displays "chown for file '/var/log/syslog'
+failed", but it records messages as usual.

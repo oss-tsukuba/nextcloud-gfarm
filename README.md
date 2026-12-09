@@ -212,3 +212,4 @@ You can use another reverse proxy by writing your own
   that has the AppArmor profile of fusermount3 (e.g. Ubuntu 26.04)
 - [Using Keycloak to login](doc/keycloak.md)
 - [For developers](doc/development.md): tests and release procedure
+- [Release notes](RELNOTES.md)
