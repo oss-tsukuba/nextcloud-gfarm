@@ -22,3 +22,15 @@ umount /gf/**/,
 # fusermount3 (setuid root) accesses the mountpoint, which is owned by
 # www-data and is not accessible by others
 capability dac_override,
+
+# The following requests are denied by the profile even with the rules
+# above, and are logged ("apparmor="DENIED"" in the kernel log) at each
+# mount and unmount, although mount and unmount succeed.  Deny them
+# explicitly not to log them, without granting additional privileges.
+#
+# fusermount3 calls setuid() before executing mount and umount to
+# update /run/mount/utab
+deny capability setuid,
+# mount and umount try to create the directory, which does not exist in
+# the container
+deny @{run}/mount/ w,
