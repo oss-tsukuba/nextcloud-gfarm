@@ -13,6 +13,11 @@ Not released yet.
 
 ### Bug fix
 
+- backup.sh: when it fails due to the read-only mode of Gfarm (e.g. "close
+  delayed until read-only mode is disabled" of Gfarm 2.8.14 or later),
+  report that it should be run again after the read-only mode is disabled,
+  and try to remove the temporary files (`*.tmp`, `*.tmp_tmp_gfcp_`); see
+  doc/operation.md
 - jwt-agent, myproxy-logon and gfstatus -S time out after
   GFARM_MOUNT_TIMEOUT seconds like gfarm-mount; the request (e.g.
   login) hung until the reverse proxy timed out when a jwt-server, a
