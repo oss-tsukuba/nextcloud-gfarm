@@ -87,6 +87,35 @@ enc()
     -in "${IN}" -out "${OUT}" -pass file:"$PASS"
 }
 
+# Gfarm errors due to the read-only mode of gfmd.  Since Gfarm 2.8.14, the
+# close of a written file in the read-only mode fails at once with
+# "close delayed until read-only mode is disabled" (exit status 2 of gfcp,
+# 1 of gfreg), instead of waiting until the read-only mode is disabled.
+is_gfarm_read_only_error()
+{
+    grep -q -i -e "close delayed until read-only mode is disabled" \
+        -e "read only file system" "$1"
+}
+
+upload_failed()
+{
+    DST_TMP="$1"
+    ERRLOG="$2"
+
+    if is_gfarm_read_only_error "${ERRLOG}"; then
+        ERR "Gfarm is in read-only mode." \
+            "Run backup.sh again after the read-only mode is disabled."
+    fi
+    # the temporary file of gfcp (${DST_TMP}_tmp_gfcp_) is left as well,
+    # when the close is delayed by the read-only mode of Gfarm.
+    # they cannot be removed in the read-only mode, and they are
+    # overwritten by the next backup.
+    if ! gfrm -f "${DST_TMP}" "${DST_TMP}_tmp_gfcp_" 2>/dev/null; then
+        WARN "${DST_TMP} or ${DST_TMP}_tmp_gfcp_ may be left;" \
+             "it is overwritten by the next backup"
+    fi
+}
+
 upload()
 {
     USE_ENC="$1"
@@ -107,9 +136,15 @@ upload()
     fi
     DST="${GFARM_BACKUP_PATH}/${NAME}${SUFFIX}"
     DST_TMP="${DST}${TMP_SUFFIX}"
-    ${GFCP} "${SRC}" "${GF_SCHEME}${DST_TMP}"
-    gfchmod 600 "${DST_TMP}"
-    gfmv "${DST_TMP}" "${DST}"
+    ERRLOG="${NAME}.err"
+    if ! { ${GFCP} "${SRC}" "${GF_SCHEME}${DST_TMP}" &&
+           gfchmod 600 "${DST_TMP}" &&
+           gfmv "${DST_TMP}" "${DST}"; } 2> "${ERRLOG}"; then
+        cat "${ERRLOG}" >&2
+        upload_failed "${DST_TMP}" "${ERRLOG}"
+        return 1
+    fi
+    cat "${ERRLOG}" >&2
 }
 
 INFO "Uploading to Gfarm...."

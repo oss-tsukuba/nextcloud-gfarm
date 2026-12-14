@@ -138,6 +138,22 @@ make myproxy-logon-force
 make occ-maintenancemode-off
 ```
 
+## Read-only mode of Gfarm
+
+When gfmd of Gfarm is in read-only mode, writing a file to Gfarm fails.
+`gfarm_check_online.sh`, which runs at GFARM_CHECK_ONLINE_TIME (every 5
+minutes by default), fails to write a file, and Nextcloud enters maintenance
+mode.  `gfarm_check_online.sh` does not turn it off: run
+`make occ-maintenancemode-off` after the read-only mode is disabled.
+
+A file uploaded before the read-only mode is detected may be reported as
+saved, even if the close of the file in gfarm2fs failed.  Since Gfarm 2.8.14,
+the close fails at once with "close delayed until read-only mode is disabled"
+instead of waiting, and gfarm2fs cannot report the error to Nextcloud; it is
+only logged by gfarm2fs.  What was written is usually reflected after the
+read-only mode is disabled, but it is not guaranteed.  Check such files after
+the read-only mode is disabled.
+
 ## Backup and Restore
 
 Two types of backup are available:
@@ -197,6 +213,14 @@ To back up the configuration files:
 NOTE: `./secrets/nextcloud_admin_password` is also used to encrypt the backup
 data, so the same password is required to restore it.  GFARM-BACKUP does not
 back up `./secrets/nextcloud_admin_password`; keep a copy of it by yourself.
+
+NOTE: When gfmd of Gfarm is in read-only mode, the backup fails with
+"Gfarm is in read-only mode" (Gfarm 2.8.14 or later, the close of a written
+file fails with "close delayed until read-only mode is disabled").  Run
+`make backup` again after the read-only mode is disabled.  The temporary files
+(`*.tmp` and `*.tmp_tmp_gfcp_` in GFARM_BACKUP_PATH) may be left, since they
+cannot be removed in the read-only mode; they are overwritten by the next
+backup.
 
 ### Restore from GFARM-BACKUP
 
